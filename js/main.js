@@ -57,6 +57,7 @@ const controls = createFly(gCam, canvas, {
 const viewer = createViewer({
   items,
   getRect: (i) => photos.screenRect(i, gCam),
+  setHidden: (i, v) => photos.setHidden(i, v),
   onOpen: () => { document.body.classList.add('viewing'); controls.enabled = false; },
   onClose: () => { document.body.classList.remove('viewing'); if (fly < 0) controls.enabled = true; },
 });
