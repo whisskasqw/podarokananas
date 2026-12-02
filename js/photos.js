@@ -1,7 +1,7 @@
 // Фотографии в галактике: крошечные превью, при приближении подгружается чёткая версия
 import * as THREE from 'three';
 import { GALAXY, armAngle, omega } from './galaxy.js';
-import { rng, framePhoto, smooth } from './util.js';
+import { rng, framePhoto } from './util.js';
 
 const THUMB = 96;      // сторона превью в галактике (специально маленькая)
 const HI = 640;        // чёткая версия при приближении
@@ -97,8 +97,7 @@ export function createPhotos({ scene, items }) {
       s.material.rotation = Math.sin(lt * 0.3 + u.ph) * 0.06 * u.wob;
       wp.copy(s.position).applyMatrix4(group.matrixWorld);
       u.d = wp.distanceTo(cam);
-      // чем ближе — тем крупнее карточка
-      const boostTarget = 1 + 0.6 * smooth(20, 3, u.d);
+      const boostTarget = 1; // фото не раздуваются при приближении — растут только от того, что камера ближе
       const hoverTarget = u.i === hovered ? 1 : 0;
       if (Math.abs(boostTarget - u.boost) > 0.001 || Math.abs(hoverTarget - u.hover) > 0.001) {
         u.boost += (boostTarget - u.boost) * Math.min(1, dt * 6);
