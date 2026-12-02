@@ -12,7 +12,7 @@ import { createGalaxy } from './galaxy.js';
 import { createPhotos } from './photos.js';
 import { createViewer } from './viewer.js';
 import { makeDemoItems, makeRealItems } from './items.js';
-import { fontsReady, isMobile, easeInOut } from './util.js';
+import { fontsReady, isMobile, easeInOut, smooth } from './util.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#scene');
@@ -151,6 +151,7 @@ $('#homeBtn').addEventListener('click', () => {
 
 // ── Цикл ──
 const clock = new THREE.Clock();
+let focus = 0;
 function loop() {
   const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
   if (mode === 'lock' && lock) {
@@ -178,6 +179,10 @@ function loop() {
     }
     galaxy.update(dt, t, gCam);
     photos.update(dt, t, gCam);
+    // подлетаем к фото — звёзды и свечение плавно тише, фото видно чётко
+    focus += (smooth(30, 6, photos.nearest()) - focus) * Math.min(1, dt * 4);
+    galaxy.setFocus(focus);
+    bloom.strength = 0.5 * (1 - 0.65 * focus);
     composer.render(rawDt);
   }
   requestAnimationFrame(loop);

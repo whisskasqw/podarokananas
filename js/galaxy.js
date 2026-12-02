@@ -30,11 +30,11 @@ const HEART_Y = 50;
 // Чёткие звёзды: яркое ядро в один-два пикселя + тонкий ореол; у ярких — лучи
 function starMaterial(orbit) {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1.6 }, uBeat: { value: 1 }, uVis: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uPx: { value: 1.6 }, uBeat: { value: 1 }, uVis: { value: 1 }, uDim: { value: 1 } },
     vertexShader: /* glsl */ `
       ${OMEGA_GLSL}
       attribute float aScale; attribute float aSeed; attribute float aType; attribute vec3 aColor;
-      uniform float uTime, uPx, uBeat, uVis;
+      uniform float uTime, uPx, uBeat, uVis, uDim;
       varying vec3 vColor; varying float vType;
       void main() {
         vec3 p = position;
@@ -56,7 +56,7 @@ function starMaterial(orbit) {
         gl_PointSize = max(1.0, aScale * uPx * near * (aType > 0.5 ? 0.85 + tw * 0.3 : 1.0));
         // издалека тысячи точек сливаются в пятно — приглушаем далёкие, чтобы галактика не «пересвечивала»
         float far = mix(1.0, 0.28, smoothstep(400.0, 1600.0, -mv.z));
-        vColor = aColor * tw * breath * far * uVis * clamp(near * 1.4, 0.55, 1.6);
+        vColor = aColor * tw * breath * far * uVis * uDim * clamp(near * 1.1, 0.55, 1.0);
         vType = aType;
       }`,
     fragmentShader: /* glsl */ `
@@ -83,31 +83,57 @@ function starMaterial(orbit) {
   });
 }
 
-// Мягкая туманность (крупные едва заметные пятна)
-function dustMaterial() {
+// Мягкая туманность: плоские облака, всегда повёрнутые к камере. В отличие от точек у них нет
+// предела размера, поэтому туман одинаково плотный и вблизи, и издалека.
+function fogMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uScale: { value: 400 }, uVis: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uVis: { value: 1 }, uDim: { value: 1 } },
     vertexShader: /* glsl */ `
       ${OMEGA_GLSL}
-      attribute float aScale; attribute vec3 aColor;
-      uniform float uTime, uScale, uVis;
-      varying vec3 vColor;
+      attribute vec3 iPos; attribute float iScale; attribute vec3 iColor;
+      uniform float uTime, uVis, uDim;
+      varying vec3 vColor; varying vec2 vUv;
       void main() {
-        float a = position.y + uTime * omega(position.x);
-        vec4 mv = modelViewMatrix * vec4(cos(a) * position.x, position.z, sin(a) * position.x, 1.0);
+        float a = iPos.y + uTime * omega(iPos.x);
+        vec4 mv = modelViewMatrix * vec4(cos(a) * iPos.x, iPos.z, sin(a) * iPos.x, 1.0);
+        float size = iScale * 0.52;
+        // облако, в которое влетаем, плавно тает, а не «выскакивает» из-за камеры
+        float fade = smoothstep(size * 0.12, size * 0.6, -mv.z);
+        mv.xy += position.xy * size;
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(aScale * uScale / -mv.z, 260.0);
-        vColor = aColor * uVis * mix(1.0, 0.2, smoothstep(400.0, 1600.0, -mv.z));
+        vUv = position.xy * 2.0;
+        vColor = iColor * uVis * uDim * fade;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vColor;
+      varying vec3 vColor; varying vec2 vUv;
       void main() {
-        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float d = length(vUv);
         if (d > 1.0) discard;
         gl_FragColor = vec4(vColor * pow(1.0 - d, 2.2), 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   });
+}
+function buildFog(n, fill, mat) {
+  const g = new THREE.InstancedBufferGeometry();
+  const plane = new THREE.PlaneGeometry(1, 1);
+  g.index = plane.index;
+  g.setAttribute('position', plane.getAttribute('position'));
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sc = new Float32Array(n);
+  const o = { p: new THREE.Vector3(), c: new THREE.Color(), s: 1, t: 0 };
+  for (let i = 0; i < n; i++) {
+    fill(i, o);
+    pos.set([o.p.x, o.p.y, o.p.z], i * 3);
+    col.set([o.c.r, o.c.g, o.c.b], i * 3);
+    sc[i] = o.s;
+  }
+  g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 3));
+  g.setAttribute('iColor', new THREE.InstancedBufferAttribute(col, 3));
+  g.setAttribute('iScale', new THREE.InstancedBufferAttribute(sc, 1));
+  g.instanceCount = n;
+  const m = new THREE.Mesh(g, mat);
+  m.frustumCulled = false;
+  return m;
 }
 
 function buildPoints(n, fill, mat) {
@@ -151,7 +177,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   const sky = createSky(scene, { radius: 2200, stars: mobile ? 7000 : 11000, comets: 4, cometSize: 0.38, cometSpeed: 0.35, gap: [2.5, 8] }); // кометы маленькие и далёкие
   const orbitMat = starMaterial(true);
   const heartMat = starMaterial(false);
-  const dMat = dustMaterial();
+  const dMat = fogMaterial();
   const px = Math.min(devicePixelRatio, 2);
   orbitMat.uniforms.uPx.value = heartMat.uniforms.uPx.value = 1.45 * px;
 
@@ -195,11 +221,11 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   }, orbitMat));
 
   // Туманность
-  scene.add(buildPoints(mobile ? 1300 : 2600, (i, o) => {
+  scene.add(buildFog(mobile ? 1300 : 2600, (i, o) => {
     if (i % 2) { // мягкая однородная дымка по всему диску
       const rad = Math.min(R * 1.1, -Math.log(1 - r() * 0.98) * R * 0.4) + 4;
       o.p.set(rad, r() * Math.PI * 2, (r() - 0.5) * 3);
-      gradAt(Math.min(1, rad / R + 0.05), o.c).multiplyScalar(0.04 + r() * 0.03);
+      gradAt(Math.min(1, rad / R + 0.05), o.c).multiplyScalar(0.02 + r() * 0.016);
       o.s = 24 + r() * 34;
       return;
     }
@@ -207,7 +233,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     const rad = A.rmin + Math.pow(r(), 0.9) * (A.rmax * R - A.rmin);
     const a = armAngle(arm, rad) + (r() - 0.5) * 0.35;
     o.p.set(rad, a, (r() - 0.5) * 3);
-    gradAt(Math.min(1, rad / R + 0.1), o.c).multiplyScalar(0.03 + r() * 0.025);
+    gradAt(Math.min(1, rad / R + 0.1), o.c).multiplyScalar(0.018 + r() * 0.014);
     o.s = 18 + r() * 30;
   }, dMat));
 
@@ -320,15 +346,15 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   );
   discHalo.rotation.x = -Math.PI / 2;
   scene.add(discHalo);
-  let vis = 1;
+  let vis = 1, dim = 1;
   const hazeFar = (camera) => { // дымку видно издалека, а изнутри диска она не заливает экран
     const d = camera.position.length();
     // галактика проступает из звёзд постепенно, только когда мы уже близко
     vis = Math.pow(Math.min(1, Math.max(0, (3300 - d) / 2000)), 1.6);
     orbitMat.uniforms.uVis.value = heartMat.uniforms.uVis.value = dMat.uniforms.uVis.value = vis;
-    const nearK = Math.min(1, Math.max(0, (1400 - d) / 900)); // ореолы только вблизи
-    discHalo.material.opacity = 0.42 * nearK * Math.min(1, Math.max(0, (Math.abs(camera.position.y) - 4) / 50));
-    coreGlow.material.opacity = 0.85 * nearK * vis;
+    const nearK = Math.min(1, Math.max(0, (2600 - d) / 1200)); // ореолы видны на любом обычном расстоянии
+    discHalo.material.opacity = 0.42 * nearK * dim * Math.max(0.4, Math.min(1, Math.abs(camera.position.y) / 40));
+    coreGlow.material.opacity = 0.85 * nearK * vis * dim;
     for (const m of wordMeshes) m.material.opacity = 0.85 * vis;
   };
 
@@ -431,9 +457,16 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     heartField.update(t, camera, vis);
   }
 
-  function resize(height) { dMat.uniforms.uScale.value = height / 2; }
+  function resize() {}
 
-  return { update, resize, heartY: HEART_Y };
+  // рядом с фото галактика мягко приглушается, чтобы фото было хорошо видно
+  function setFocus(k) {
+    dim = 1 - 0.5 * k;
+    orbitMat.uniforms.uDim.value = heartMat.uniforms.uDim.value = dim;
+    dMat.uniforms.uDim.value = 1 - 0.35 * k;
+  }
+
+  return { update, resize, setFocus, heartY: HEART_Y };
 }
 
 function wordTexture(text) {
