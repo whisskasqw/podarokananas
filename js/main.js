@@ -90,11 +90,18 @@ $('#musicBtn').addEventListener('click', () => {
 let mode = 'lock', lock = null, fly = -1, introOn = false;
 let flyFrom = new THREE.Vector3(), targetFrom = TARGET.clone(), flyDur = 2.4;
 
-function enterGalaxy() {
-  // камера пролетела сквозь сердце — без вспышек сразу несёмся сквозь звёзды
-  mode = 'galaxy';
+// Рывок сквозь сердце: звёзды галактики уже несутся, а замок ещё виден поверх и улетает в точку
+function startBlend() {
+  if (mode !== 'lock') return;
+  mode = 'blend';
   introOn = true;
   intro.start(clock.elapsedTime);
+  lock?.overlay();
+  $('#skipBtn').hidden = true;
+}
+function enterGalaxy() {
+  if (mode === 'lock') { introOn = true; intro.start(clock.elapsedTime); }
+  mode = 'galaxy';
   lock?.dispose();
   $('#skipBtn').hidden = true;
 }
@@ -106,6 +113,7 @@ if (params.has('open')) {
     lock = createLock({
       renderer, canvas, hash: content.lock.hash, arrive,
       onUnlockStart: () => startMusic(),
+      onDash: () => startBlend(),
       onUnlock: () => enterGalaxy(),
     });
     mode = 'lock';
@@ -148,7 +156,7 @@ function loop() {
   if (mode === 'lock' && lock) {
     lock.update(dt, t);
     renderer.render(lock.scene, lock.camera);
-  } else if (mode === 'galaxy') {
+  } else if (mode === 'galaxy' || mode === 'blend') {
     if (introOn) {
       if (intro.update(dt, t)) {
         introOn = false;
@@ -175,6 +183,13 @@ function loop() {
     galaxy.setFocus(focus);
     bloom.strength = 0.5 * (1 - 0.65 * focus);
     composer.render(rawDt);
+    if (mode === 'blend' && lock) {
+      lock.update(dt, t);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(lock.scene, lock.camera);
+      renderer.autoClear = true;
+    }
   }
   requestAnimationFrame(loop);
 }

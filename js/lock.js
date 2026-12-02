@@ -8,7 +8,7 @@ const WHEELS = 8;
 const STEP = (Math.PI * 2) / 10;
 const easeBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
-export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, arrive: arriveOnStart = false }) {
+export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, onDash, arrive: arriveOnStart = false }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#030106');
   const sky = createSky(scene, { radius: 900, stars: 3500, comets: 6, cometSize: 0.35, cometSpeed: 0.3, gap: [0.4, 3.5], drift: 0.006 });
@@ -179,7 +179,7 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, ar
   scene.add(trail);
 
   // ── Ввод ──
-  let enabled = true, active = 0, drag = null, opening = -1, shake = 0, done = false, typed = 0;
+  let enabled = true, active = 0, drag = null, opening = -1, shake = 0, done = false, typed = 0, dashed = false;
   const pointer = new THREE.Vector2(), tilt = new THREE.Vector2();
   const ray = new THREE.Raycaster();
   const meshes = wheels.map((w) => {
@@ -380,6 +380,7 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, ar
       pivot.rotation.y = -easeInOut(span(u, 0.9, 1.8)) * Math.PI * 0.92;
       bodyMat.emissiveIntensity = easeInOut(span(u, 1.2, 2.2)) * 0.9;
       halo.material.opacity = (1 + easeInOut(span(u, 1.2, 2.2)) * 1.6) * (1 - away);
+      if (u > 1.95 && !dashed) { dashed = true; onDash?.(); }
       if (u > 2.75 && !done) { done = true; onUnlock?.(code()); }
     }
   }
@@ -395,7 +396,14 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, ar
   // «Пропустить»: сразу запускаем анимацию открытия
   function skip() { if (enabled) unlock(); }
 
-  return { scene, camera, update, resize: fit, tryOpen, dispose, code, skip, get opening() { return opening; } };
+  // бесшовный переход: фон и звёзды замка прячутся, остаются только замок и контур сердца —
+  // их рисуем поверх уже несущихся звёзд галактики
+  function overlay() {
+    scene.background = null;
+    scene.children.forEach((c) => { if (c !== flyIn && c !== trail && !c.isLight) c.visible = false; });
+  }
+
+  return { scene, camera, update, resize: fit, tryOpen, dispose, code, skip, overlay, get opening() { return opening; } };
 }
 
 function roundedRect(x, y, w, h, r) {
