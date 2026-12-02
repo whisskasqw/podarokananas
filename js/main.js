@@ -44,7 +44,7 @@ const intro = createIntro({ scene: gScene, camera: gCam, photos, camEnd: CAM_END
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(gScene, gCam));
 const bloomScale = isMobile ? 0.5 : 0.6;
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.75, 0.55, 0.82);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.9, 0.82);
 const bloomSetSize = bloom.setSize.bind(bloom);
 bloom.setSize = (w, h) => bloomSetSize(Math.round(w * bloomScale), Math.round(h * bloomScale)); // свечение в пониженном разрешении — дёшево и мягче
 composer.addPass(bloom);
@@ -89,6 +89,8 @@ let mode = 'lock', lock = null, fly = -1, introOn = false;
 let flyFrom = new THREE.Vector3(), targetFrom = TARGET.clone(), flyDur = 2.4;
 
 function enterGalaxy() {
+  // замок «втягивает» в свет, затем свет расходится, и мы уже несёмся сквозь звёзды
+  document.body.classList.add('leaving');
   $('#flash').classList.add('on');
   setTimeout(() => {
     mode = 'galaxy';
@@ -96,8 +98,12 @@ function enterGalaxy() {
     intro.start(clock.elapsedTime);
     lock?.dispose();
     $('#skipBtn').hidden = true;
-    $('#flash').classList.remove('on');
-  }, 650);
+    canvas.style.transition = 'none';
+    document.body.classList.remove('leaving');
+    void canvas.offsetWidth;
+    canvas.style.transition = '';
+    requestAnimationFrame(() => $('#flash').classList.remove('on'));
+  }, 1300);
 }
 
 if (params.has('open')) {

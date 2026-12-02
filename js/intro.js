@@ -72,7 +72,7 @@ function createWarp(scene, count) {
 function monotone(xs, ys) {
   const n = xs.length, d = [], m = new Array(n);
   for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
-  m[0] = d[0]; m[n - 1] = d[n - 2];
+  m[0] = 0; m[n - 1] = 0; // мягкий разгон и мягкая остановка
   for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]);
   return (x) => {
     if (x <= xs[0]) return ys[0];
@@ -92,14 +92,16 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
 
   // Ключевые точки: [время, позиция]. Фото-точки достраиваются в start(), когда известно время старта
   const START = new THREE.Vector3(-260, 520, 4600);
+  // разгон → подлёт → широкий облёт над диском (видно, какая она огромная) → спуск в рукав
   const keys = [
     [0, START],
-    [3.6, new THREE.Vector3(-60, 190, 1150)],
-    [6.6, new THREE.Vector3(70, 40, 270)],
+    [4.6, new THREE.Vector3(-90, 260, 1350)],
+    [8.2, new THREE.Vector3(-280, 150, 330)],
+    [11.0, new THREE.Vector3(-175, 32, 120)],
   ];
   // где хотим встретить фото: [время, радиус, азимут]
-  const SPOTS = [[8.3, 104, 1.95], [9.45, 86, 1.6], [10.6, 68, 1.15], [11.8, 50, 0.6]];
-  const TAIL = [[14.0, new THREE.Vector3(70, 55, 125)], [17.2, camEnd.clone()]];
+  const SPOTS = [[12.8, 106, 2.45], [14.2, 88, 2.05], [15.6, 70, 1.6], [17.0, 52, 1.1]];
+  const TAIL = [[19.4, new THREE.Vector3(60, 50, 120)], [23.0, camEnd.clone()]];
   const END = TAIL[TAIL.length - 1][0];
 
   let curve = null, param = null, t0 = 0, time = -1, chosen = [];
@@ -155,9 +157,9 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
     curve.getPoint(Math.min(1, param(time + 0.35)), ahead);
     if (ahead.distanceToSquared(camera.position) < 1e-4) ahead.copy(target);
     // в начале и в конце смотрим на центр галактики, в середине — по ходу полёта
-    const w = Math.max(1 - smooth(5.2, 7.4, time), smooth(11.0, 12.6, time));
+    const w = Math.max(1 - smooth(9.0, 11.4, time), smooth(16.4, 18.2, time));
     tmp.copy(ahead).lerp(target, w);
-    look.lerp(tmp, Math.min(1, dt * 5));
+    look.lerp(tmp, Math.min(1, dt * 3));
     camera.lookAt(look);
 
     const speed = dt > 0 ? prev.distanceTo(camera.position) / dt : 0;
