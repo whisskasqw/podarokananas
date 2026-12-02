@@ -1,7 +1,8 @@
 // Галактика: живые спиральные рукава, которые медленно текут; слова, сердечки, большое сердце над ядром
 import * as THREE from 'three';
-import { rng, glowTexture, heartShape } from './util.js';
+import { rng, glowTexture } from './util.js';
 import { createSky } from './sky.js';
+import { createHeartField } from './hearts.js';
 
 export const GALAXY = { radius: 120, arms: 4, spin: 0.055 };
 export const armAngle = (arm, r) => (arm * Math.PI * 2) / GALAXY.arms + r * GALAXY.spin;
@@ -311,7 +312,6 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     discHalo.material.opacity = 0.42 * nearK * Math.min(1, Math.max(0, (Math.abs(camera.position.y) - 4) / 50));
     coreGlow.material.opacity = 0.85 * nearK * vis;
     for (const m of wordMeshes) m.material.opacity = 0.85 * vis;
-    hearts.visible = vis > 0.05;
   };
 
   // ── Большое объёмное сердце над ядром ──
@@ -370,21 +370,8 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     wordMeshes.push(m);
   }
 
-  // ── Сердечки ──
-  const heartsN = mobile ? 110 : 180;
-  const hGeo = new THREE.ExtrudeGeometry(heartShape(0.5), { depth: 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 4, curveSegments: 24 });
-  hGeo.center();
-  const hMat = new THREE.MeshStandardMaterial({ color: '#ff5a6e', emissive: '#ff1f40', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2 });
-  const hearts = new THREE.InstancedMesh(hGeo, hMat, heartsN);
-  const hData = [];
-  const tints = ['#ff5a6e', '#ff2440', '#ffb0b0', '#ff7aa0', '#fff0f0'].map((x) => new THREE.Color(x));
-  for (let i = 0; i < heartsN; i++) {
-    const rad = 10 + Math.pow(r(), 0.8) * (R - 10);
-    hData.push({ rad, a0: r() * Math.PI * 2, y: (r() - 0.5) * 9 * (1 - rad / (R * 1.6)), k: 0.8 + r() * 0.5, spin: 0.2 + r() * 0.8, ph: r() * 6, s: 0.4 + r() * 0.6 });
-    hearts.setColorAt(i, tints[Math.floor(r() * tints.length)]);
-  }
-  hearts.frustumCulled = false;
-  scene.add(hearts);
+  // ── Сердечки: 10 разных светящихся вариантов из линий и точек ──
+  const heartField = createHeartField({ scene, mobile, radius: R, rand: r, omega });
   scene.add(new THREE.AmbientLight('#ffd0d0', 0.7));
   const centerLight = new THREE.PointLight('#ff9e9e', 3000, 0, 2);
   centerLight.position.y = 8;
@@ -423,15 +410,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
       m.rotation.set(-Math.PI / 2, Math.PI / 2 - a, 0, 'YXZ');
     }
 
-    for (let i = 0; i < heartsN; i++) {
-      const d = hData[i], a = d.a0 + t * omega(d.rad) * d.k;
-      dummy.position.set(Math.cos(a) * d.rad, d.y + Math.sin(t * 0.6 + d.ph) * 0.8, Math.sin(a) * d.rad);
-      dummy.rotation.set(0, t * d.spin + d.ph, Math.sin(t * 0.7 + d.ph) * 0.25);
-      dummy.scale.setScalar(d.s);
-      dummy.updateMatrix();
-      hearts.setMatrixAt(i, dummy.matrix);
-    }
-    hearts.instanceMatrix.needsUpdate = true;
+    heartField.update(t, camera, vis);
   }
 
   function resize(height) { dMat.uniforms.uScale.value = height / 2; }

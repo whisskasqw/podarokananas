@@ -98,14 +98,14 @@ const decor = (n) => `<div class="pk-decor" aria-hidden="true">${Array.from({ le
   return `<span style="left:${rand(2, 92)}%;top:${rand(4, 92)}%;--s:${rand(14, 26)}px;--d:${rand(4, 9)}s;--r:${rand(-25, 25)}deg;animation-delay:-${rand(0, 9)}s">${ICON[k]}</span>`;
 }).join('')}</div>`;
 
-function frame(root, { title, hint, step }) {
+function frame(root, { title, hint, step, center = false }) {
   root.innerHTML = `${decor(10)}
     <header class="pk-head">
       <div class="pk-steps">${[1, 2, 3, 4, 5].map((i) => `<i class="${i < step ? 'done' : i === step ? 'now' : ''}"></i>`).join('')}</div>
       <h2 class="pk-title">${title}</h2>
       ${hint ? `<p class="pk-hint">${hint}</p>` : ''}
     </header>
-    <main class="pk-stage"></main>`;
+    <main class="pk-stage${center ? ' pk-center' : ''}"></main>`;
   return $('.pk-stage', root);
 }
 function floatText(stage, text, x, y, cls = '') {
@@ -522,7 +522,7 @@ function sceneCake(root) {
     let round = 0, fails = 0;
     function startRound() {
       const R = CAKE_ROUNDS[round];
-      const stage = frame(root, { step: 4, title: R.title, hint: R.hint });
+      const stage = frame(root, { step: 4, title: R.title, hint: R.hint, center: true });
       // после неудач свечи разгораются помедленнее
       const relight = R.relight ? R.relight + fails * 500 : 0;
       stage.innerHTML = `
@@ -612,7 +612,7 @@ const COMPLIMENTS = [
 ];
 function sceneGenerator(root) {
   return new Promise((done) => {
-    const stage = frame(root, { step: 5, title: 'Котик пишет тебе', hint: 'нажми три раза' });
+    const stage = frame(root, { step: 5, title: 'Котик пишет тебе', hint: 'нажми три раза', center: true });
     stage.innerHTML = `<div class="pk-gen">
         <figure class="pk-card pk-compl"><p class="pk-out">котик готов писать</p><figcaption>${ICON.heart}<span>0/3</span></figcaption></figure>
         ${catImg('ok', 'pk-gen-cat')}
