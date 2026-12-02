@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng } from './util.js';
 
-export function createSky(scene, { radius = 1800, stars = 7000, comets = 5 } = {}) {
+export function createSky(scene, { radius = 1800, stars = 7000, comets = 5, cometSize = 1, cometSpeed = 1, gap = [1.5, 6.5], drift = 0 } = {}) {
   const r = rng(77);
   const px = Math.min(devicePixelRatio, 2);
 
@@ -52,7 +52,7 @@ export function createSky(scene, { radius = 1800, stars = 7000, comets = 5 } = {
   scene.add(starPts);
 
   // ── Кометы: яркая голова + тающий хвост ──
-  const TRAIL = 70;
+  const TRAIL = 150;
   const cn = comets * TRAIL;
   const cPos = new Float32Array(cn * 3), cA = new Float32Array(cn), cS = new Float32Array(cn);
   const cg = new THREE.BufferGeometry();
@@ -85,10 +85,10 @@ export function createSky(scene, { radius = 1800, stars = 7000, comets = 5 } = {
     const sx = -0.85 + r() * 1.7, sy = 0.2 + r() * 0.7;
     c.p.set(sx * D * tf * camera.aspect, sy * D * tf, -D);
     const dirX = (sx > 0 ? -1 : 1) * (0.55 + r() * 0.45);
-    c.v.set(dirX, -(0.15 + r() * 0.45), (r() - 0.5) * 0.3).normalize().multiplyScalar(D * tf * (0.45 + r() * 0.35));
+    c.v.set(dirX, -(0.15 + r() * 0.45), (r() - 0.5) * 0.3).normalize().multiplyScalar(D * tf * (0.45 + r() * 0.35) * cometSpeed);
     c.p.applyQuaternion(camera.quaternion).add(camera.position);
     c.v.applyQuaternion(camera.quaternion);
-    c.dur = 2.2 + r() * 1.8;
+    c.dur = (2.2 + r() * 1.8) / Math.sqrt(cometSpeed);
     c.len = 0.35 + r() * 0.3;
     c.life = 0;
   }
@@ -96,11 +96,13 @@ export function createSky(scene, { radius = 1800, stars = 7000, comets = 5 } = {
   function update(dt, t, camera) {
     starMat.uniforms.uTime.value = t;
     starPts.position.copy(camera.position);
+    starPts.rotation.y = t * drift;
+    starPts.rotation.x = t * drift * 0.35;
     list.forEach((c, ci) => {
       const before = c.life;
       c.life += dt;
       if (before < 0 && c.life >= 0) spawn(c, camera);
-      else if (c.life >= c.dur) c.life = -(1.5 + r() * 5);
+      else if (c.life >= c.dur) c.life = -(gap[0] + r() * (gap[1] - gap[0]));
       const alive = c.life >= 0;
       const k = alive ? c.life / c.dur : 0;
       const fade = alive ? Math.min(1, k * 6) * Math.min(1, (1 - k) * 4) : 0;
@@ -110,7 +112,7 @@ export function createSky(scene, { radius = 1800, stars = 7000, comets = 5 } = {
         tmp.copy(c.p).addScaledVector(c.v, -f * c.len * 2.2);
         cPos[i * 3] = tmp.x; cPos[i * 3 + 1] = tmp.y; cPos[i * 3 + 2] = tmp.z;
         cA[i] = fade * Math.pow(1 - f, 1.8);
-        cS[i] = (j === 0 ? 9 : 5.5 * Math.pow(1 - f, 0.8) + 1.2) * px;
+        cS[i] = (j === 0 ? 9 : 5.5 * Math.pow(1 - f, 0.8) + 1.2) * px * cometSize;
       }
     });
     cg.attributes.position.needsUpdate = true;

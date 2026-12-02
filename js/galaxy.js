@@ -165,6 +165,118 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     o.s = 18 + r() * 30;
   }, dMat));
 
+  // ── Разнообразие: узоры и объекты внутри и вокруг галактики ──
+  const gauss = () => (r() + r() + r() + r() - 2) / 2;
+  const toPolar = (o, x, y, z) => o.p.set(Math.hypot(x, z), Math.atan2(z, x), y);
+  const k = mobile ? 0.5 : 1;
+
+  // Перемычка (бар) и резонансное кольцо вокруг центра
+  scene.add(buildPoints(Math.floor(9000 * k), (i, o) => {
+    if (i % 3) {
+      const a = r() * Math.PI * 2, rad = 24 + gauss() * 1.6;
+      toPolar(o, Math.cos(a) * rad, gauss() * 0.5, Math.sin(a) * rad);
+      o.c.set(r() < 0.6 ? '#ffb7d6' : '#d8c4ff').multiplyScalar(0.4 + r() * 0.4);
+    } else {
+      const along = gauss() * 15, x = along, z = gauss() * 2.2;
+      const rot = 0.6;
+      toPolar(o, x * Math.cos(rot) - z * Math.sin(rot), gauss() * 0.9, x * Math.sin(rot) + z * Math.cos(rot));
+      o.c.set('#ffe2c6').multiplyScalar(0.35 + r() * 0.35);
+    }
+    o.s = 0.6 + r() * 1;
+  }, orbitMat));
+
+  // Звёздные скопления — яркие узлы вдоль рукавов
+  const KN = 46;
+  const knots = Array.from({ length: KN }, (_, i) => {
+    const rad = 16 + r() * (R - 18), a = armAngle(i % GALAXY.arms, rad) + gauss() * 0.06;
+    return { x: Math.cos(a) * rad, z: Math.sin(a) * rad, size: 1.2 + r() * 2.6, hue: r() };
+  });
+  scene.add(buildPoints(Math.floor(KN * 320 * k), (i, o) => {
+    const kn = knots[i % KN], d = Math.pow(r(), 1.8) * kn.size * 1.8, a = r() * Math.PI * 2, b = Math.acos(2 * r() - 1);
+    toPolar(o, kn.x + Math.sin(b) * Math.cos(a) * d, Math.cos(b) * d * 0.5, kn.z + Math.sin(b) * Math.sin(a) * d);
+    o.c.set(kn.hue < 0.55 ? '#bcd2ff' : kn.hue < 0.85 ? '#ff9cc8' : '#fff0d0').multiplyScalar(0.55 + r() * 0.5);
+    o.s = 0.6 + r() * 1.2;
+    if (r() < 0.03) { o.s = 2.5 + r() * 2.5; o.t = 1; o.c.setRGB(1, 1, 1); }
+  }, orbitMat));
+
+  // Цветные туманности: бирюзовые, лиловые, персиковые облака
+  const NEB = ['#38d6c8', '#7d5cff', '#ff8a5c', '#ff4fa0', '#4f8dff', '#c86bff'].map((c) => new THREE.Color(c));
+  const clouds = Array.from({ length: 16 }, (_, i) => {
+    const rad = 20 + r() * (R - 15), a = armAngle(i % GALAXY.arms, rad) + gauss() * 0.15;
+    return { x: Math.cos(a) * rad, z: Math.sin(a) * rad, size: 5 + r() * 9, c: NEB[i % NEB.length] };
+  });
+  scene.add(buildPoints(mobile ? 900 : 1800, (i, o) => {
+    const cl = clouds[i % clouds.length];
+    toPolar(o, cl.x + gauss() * cl.size, gauss() * cl.size * 0.25, cl.z + gauss() * cl.size);
+    o.c.copy(cl.c).multiplyScalar(0.014 + r() * 0.016);
+    o.s = 10 + r() * 18;
+  }, dMat));
+  scene.add(buildPoints(Math.floor(5000 * k), (i, o) => {
+    const cl = clouds[i % clouds.length];
+    toPolar(o, cl.x + gauss() * cl.size * 0.8, gauss() * cl.size * 0.2, cl.z + gauss() * cl.size * 0.8);
+    o.c.copy(cl.c).lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(0.4 + r() * 0.4);
+    o.s = 0.6 + r() * 1;
+  }, orbitMat));
+
+  // Шаровые скопления над и под диском
+  const GL = 16;
+  const globs = Array.from({ length: GL }, () => {
+    const rad = 20 + r() * 110, a = r() * Math.PI * 2;
+    return { x: Math.cos(a) * rad, y: (r() < 0.5 ? -1 : 1) * (12 + r() * 30), z: Math.sin(a) * rad, size: 1.5 + r() * 2 };
+  });
+  scene.add(buildPoints(Math.floor(GL * 450 * k), (i, o) => {
+    const g = globs[i % GL], d = Math.pow(r(), 2.6) * g.size * 2.2, a = r() * Math.PI * 2, b = Math.acos(2 * r() - 1);
+    toPolar(o, g.x + Math.sin(b) * Math.cos(a) * d, g.y + Math.cos(b) * d, g.z + Math.sin(b) * Math.sin(a) * d);
+    o.c.set(r() < 0.7 ? '#ffe6b8' : '#ffffff').multiplyScalar(0.45 + r() * 0.45);
+    o.s = 0.6 + r() * 1;
+  }, orbitMat));
+
+  // Звёздные потоки — тонкие наклонные дуги вокруг галактики
+  const streams = new THREE.Group();
+  scene.add(streams);
+  [[0.6, 0.3, 165, '#c9b6ff'], [-0.45, 2.1, 190, '#ffb4d6']].forEach(([tilt, yaw, rad, col]) => {
+    const pts = buildPoints(Math.floor(5000 * k), (i, o) => {
+      const a = r() * Math.PI * 1.4, rr = rad + gauss() * 3;
+      o.p.set(Math.cos(a) * rr, gauss() * 1.6, Math.sin(a) * rr);
+      o.c.set(col).multiplyScalar(0.2 + r() * 0.35);
+      o.s = 0.6 + r() * 1;
+    }, heartMat);
+    pts.rotation.set(tilt, yaw, tilt * 0.4);
+    streams.add(pts);
+  });
+
+  // Спутниковые галактики вдалеке
+  const sats = [];
+  [
+    { pos: [-300, 70, -240], size: 26, arms: 2, tilt: [0.9, 0.3], cols: ['#fff1e0', '#8fb4ff', '#5d6bff'] },
+    { pos: [340, -50, 160], size: 20, arms: 3, tilt: [-0.6, 1.2], cols: ['#fff4e4', '#ff9fcb', '#b56bff'] },
+    { pos: [60, 120, -420], size: 18, arms: 0, tilt: [0.3, 0.2], cols: ['#fff2d4', '#ffd6a0', '#ff9f80'] },
+  ].forEach((g) => {
+    const cols = g.cols.map((c) => new THREE.Color(c));
+    const pts = buildPoints(Math.floor(9000 * k), (i, o) => {
+      if (g.arms === 0) { // эллиптическая
+        const d = Math.pow(r(), 2) * g.size;
+        o.p.set(gauss() * d, gauss() * d * 0.6, gauss() * d * 0.8);
+      } else {
+        const rad = Math.pow(r(), 1.2) * g.size, a = (i % g.arms) * Math.PI * 2 / g.arms + rad * 0.25 + gauss() * 0.3;
+        o.p.set(Math.cos(a) * rad, gauss() * 0.6, Math.sin(a) * rad);
+      }
+      const t = Math.min(1, o.p.length() / g.size);
+      o.c.copy(cols[0]).lerp(t < 0.5 ? cols[1] : cols[2], t < 0.5 ? t * 2 : (t - 0.5) * 2).multiplyScalar(0.35 + r() * 0.4);
+      o.s = 0.6 + r() * 1;
+    }, heartMat);
+    pts.position.set(...g.pos);
+    pts.rotation.set(g.tilt[0], g.tilt[1], 0);
+    scene.add(pts);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture([[0, 'rgba(255,235,225,.7)'], [0.25, 'rgba(255,170,210,.2)'], [1, 'rgba(120,60,160,0)']]),
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    }));
+    glow.scale.set(g.size * 1.2, g.size * 1.2, 1);
+    pts.add(glow);
+    sats.push(pts);
+  });
+
   // Ядро: плотное кольцо света
   scene.add(buildPoints(mobile ? 5000 : 10000, (i, o) => {
     const rad = 3 + Math.pow(r(), 1.8) * 7;
@@ -281,6 +393,8 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     const hd = Math.hypot(camera.position.x, camera.position.z);
     heart.rotation.x = -Math.atan2(camera.position.y - HEART_Y, hd) * 0.75;
     rings.rotation.y = t * 0.2;
+    streams.rotation.y = t * 0.004;
+    sats.forEach((g, i) => { g.rotateY(dt * (0.02 + i * 0.01)); });
     heartGlow.material.opacity = 0.22 + (beat - 1) * 2;
 
     const top = HEART_Y - HS * 1.0;
