@@ -22,7 +22,7 @@ await fontsReady();
 
 // ── Галактика (строится сразу, пока на экране замок) ──
 const gScene = new THREE.Scene();
-gScene.background = new THREE.Color('#030107');
+gScene.background = new THREE.Color('#010003');
 const gCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 8000);
 const TARGET = new THREE.Vector3(0, 10, 0);
 const CAM_END = innerWidth < innerHeight ? new THREE.Vector3(0, 190, 340) : new THREE.Vector3(0, 95, 215);
@@ -146,7 +146,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 loop();
-window.__galaxy = { photos, gCam, controls, viewer };
+window.__galaxy = { photos, gCam, controls, viewer, lock };
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);

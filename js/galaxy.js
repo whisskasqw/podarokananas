@@ -1,6 +1,7 @@
 // Галактика: живые спиральные рукава, которые медленно текут; слова, сердечки, большое сердце над ядром
 import * as THREE from 'three';
 import { rng, glowTexture, heartShape } from './util.js';
+import { createSky } from './sky.js';
 
 export const GALAXY = { radius: 120, arms: 4, spin: 0.055 };
 export const armAngle = (arm, r) => (arm * Math.PI * 2) / GALAXY.arms + r * GALAXY.spin;
@@ -114,6 +115,7 @@ const STAR_TINTS = ['#ffffff', '#c6d6ff', '#ffe2b0', '#ffc2dc', '#e3ccff'].map((
 export function createGalaxy({ scene, renderer, mobile, words }) {
   const r = rng(7);
   const R = GALAXY.radius;
+  const sky = createSky(scene, { radius: 2200, stars: mobile ? 6000 : 10000, comets: 6 });
   const orbitMat = starMaterial(true);
   const heartMat = starMaterial(false);
   const dMat = dustMaterial();
@@ -121,7 +123,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   orbitMat.uniforms.uPx.value = heartMat.uniforms.uPx.value = 1.45 * px;
 
   // ── Рукава и диск ──
-  const N = mobile ? 95000 : 190000;
+  const N = mobile ? 150000 : 320000;
   scene.add(buildPoints(N, (i, o) => {
     const roll = r();
     let rad, a, y;
@@ -176,22 +178,6 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   }));
   coreGlow.scale.set(34, 34, 1);
   scene.add(coreGlow);
-
-  // Далёкие звёзды
-  const starN = 6000, sp = new Float32Array(starN * 3), scol = new Float32Array(starN * 3);
-  for (let i = 0; i < starN; i++) {
-    const v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(1600 + r() * 1400);
-    sp.set([v.x, v.y, v.z], i * 3);
-    const c = STAR_TINTS[Math.floor(r() * STAR_TINTS.length)], k = 0.35 + Math.pow(r(), 3) * 0.65;
-    scol.set([c.r * k, c.g * k, c.b * k], i * 3);
-  }
-  const sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  sg.setAttribute('color', new THREE.BufferAttribute(scol, 3));
-  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({
-    size: 1.6 * px, sizeAttenuation: false, vertexColors: true, transparent: true,
-    depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-  })));
 
   // ── Большое объёмное сердце над ядром ──
   const heart = new THREE.Group();
@@ -285,6 +271,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   const dummy = new THREE.Object3D();
 
   function update(dt, t, camera) {
+    sky.update(dt, t, camera);
     orbitMat.uniforms.uTime.value = heartMat.uniforms.uTime.value = dMat.uniforms.uTime.value = t;
 
     const beat = 1 + 0.06 * Math.pow(Math.max(0, Math.sin(t * 2.4)), 14) + 0.035 * Math.pow(Math.max(0, Math.sin(t * 2.4 - 0.55)), 14);

@@ -1,6 +1,7 @@
 // 3D-замок-сердце: потёртый розовый металл, рамка с окошками, кодовые колёсики ДД.ММ.ГГГГ
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createSky } from './sky.js';
 import { heartShape, heartXY, hashCode, glowTexture, rng, easeInOut, easeOut, span } from './util.js';
 
 const WHEELS = 8;
@@ -9,12 +10,13 @@ const easeBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3)
 
 export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0c050f');
+  scene.background = new THREE.Color('#030106');
+  const sky = createSky(scene, { radius: 600, stars: 3000, comets: 3 });
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
 
-  const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 3000);
   const key = new THREE.DirectionalLight('#fff0e8', 2.6);
   key.position.set(4, 6, 7);
   const rim = new THREE.DirectionalLight('#ff4f8f', 5);
@@ -136,6 +138,11 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
   const keyhole = new THREE.Mesh(new THREE.ShapeGeometry(heartShape(0.22)), darkMat);
   keyhole.position.set(0, -1.05, FRONT + 0.005);
   root.add(keyhole);
+  // невидимые зоны нажатия: крупнее самих деталей, чтобы попадать пальцем
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  const keyholeHit = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), hitMat);
+  keyholeHit.position.set(0, -1.05, FRONT + 0.05);
+  root.add(keyholeHit);
 
   // ── Дужка и втулка ──
   const R = 1.12, tube = 0.2, legLen = 1.55, baseY = 1.2;
@@ -145,10 +152,12 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
   shackle.position.x = -R;
   const arc = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 32, 80, Math.PI), shMat);
   arc.position.y = baseY + legLen;
-  const legGeo = new THREE.CylinderGeometry(tube, tube, legLen, 32);
-  const legL = new THREE.Mesh(legGeo, shMat), legR = new THREE.Mesh(legGeo, shMat);
+  // правая ножка длиннее: при подъёме она остаётся во втулке и служит осью поворота
+  const longLen = legLen + 0.75;
+  const legL = new THREE.Mesh(new THREE.CylinderGeometry(tube, tube, legLen, 32), shMat);
+  const legR = new THREE.Mesh(new THREE.CylinderGeometry(tube, tube, longLen, 32), shMat);
   legL.position.set(-R, baseY + legLen / 2, 0);
-  legR.position.set(R, baseY + legLen / 2, 0);
+  legR.position.set(R, baseY + legLen - longLen / 2, 0);
   shackle.add(arc, legL, legR);
   pivot.add(shackle);
   root.add(pivot);
@@ -175,7 +184,12 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
   let enabled = true, active = 0, drag = null, opening = -1, shake = 0, done = false, typed = 0;
   const pointer = new THREE.Vector2(), tilt = new THREE.Vector2();
   const ray = new THREE.Raycaster();
-  const meshes = wheels.map((w) => w.mesh);
+  const meshes = wheels.map((w) => {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.39, 1.25, 1.1), hitMat);
+    box.position.copy(w.mesh.position);
+    root.add(box);
+    return box;
+  });
 
   const code = () => wheels.map((w) => ((w.pos % 10) + 10) % 10).join('');
   const isRight = () => hashCode(code()) === hash;
@@ -216,7 +230,7 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
     if (!enabled) return;
     ensureAudio();
     const i = wheelAt(e);
-    if (i < 0) { if (hitAt(e, [root])) tryOpen(); return; }
+    if (i < 0) { if (hitAt(e, [keyholeHit])) tryOpen(); return; }
     active = i;
     drag = { i, y0: e.clientY, pos0: wheels[i].pos, moved: false };
     canvas.setPointerCapture?.(e.pointerId);
@@ -230,7 +244,7 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
       // колесо идёт за пальцем: тянешь вниз — сверху приходит следующая цифра
       if (drag.moved) setPos(drag.i, drag.pos0 + Math.round(dy / 22));
     } else if (e.pointerType === 'mouse') {
-      canvas.style.cursor = wheelAt(e) >= 0 ? 'ns-resize' : hitAt(e, [root]) ? 'pointer' : '';
+      canvas.style.cursor = wheelAt(e) >= 0 ? 'ns-resize' : hitAt(e, [keyholeHit]) ? 'pointer' : '';
     }
   };
   const onUp = (e) => {
@@ -310,6 +324,7 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
   const chime = () => [880, 1108, 1318, 1760].forEach((f, i) => blip(f, 1.4, 0.06, 'sine', i * 0.11));
 
   function update(dt, t) {
+    sky.update(dt, t, camera);
     // колёсики: пружина с лёгким «дотягиванием»
     wheels.forEach((w, i) => {
       const target = (w.pos + 0.5) * STEP;
@@ -343,7 +358,7 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
       const u = opening;
       camera.position.z = baseZ * (1 + 0.28 * easeInOut(span(u, 0.2, 1.4)));
       root.scale.setScalar(1 + Math.sin(span(u, 0, 0.35) * Math.PI) * 0.035);
-      shackle.position.y = easeBack(span(u, 0.35, 0.9)) * 1.1;
+      shackle.position.y = easeBack(span(u, 0.35, 0.9)) * 1.25;
       pivot.rotation.y = -easeInOut(span(u, 0.9, 1.8)) * Math.PI * 0.92;
       bodyMat.emissiveIntensity = easeInOut(span(u, 1.2, 2.6)) * 0.55;
       halo.material.opacity = 1 + easeInOut(span(u, 1.2, 2.8)) * 2.5;
