@@ -6,6 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createIntro } from './intro.js';
 import { runPrank } from './prank.js';
 import { createFly } from './fly.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import content from './content.js';
 import { createLock } from './lock.js';
 import { createGalaxy } from './galaxy.js';
@@ -51,10 +52,40 @@ bloom.setSize = (w, h) => bloomSetSize(Math.round(w * bloomScale), Math.round(h 
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-// скорость полёта зависит от того, что рядом: у фото медленно, в пустоте быстро
-const controls = createFly(gCam, canvas, {
+// Камера по умолчанию привязана к центру галактики (вращение и зум вокруг него).
+// Кнопка «свободный полёт» переключает на полёт куда угодно.
+const orbit = new OrbitControls(gCam, canvas);
+Object.assign(orbit, {
+  enabled: false, enableDamping: true, dampingFactor: 0.07, rotateSpeed: 0.55, zoomSpeed: 1.1,
+  minDistance: 4, maxDistance: 900, enablePan: false, maxPolarAngle: Math.PI * 0.94,
+});
+orbit.target.copy(TARGET);
+// скорость свободного полёта зависит от того, что рядом: у фото медленно, в пустоте быстро
+const free = createFly(gCam, canvas, {
   speedAt: (p) => THREE.MathUtils.clamp(Math.min(photos.nearest() * 1.1, p.length() * 0.45 + 2), 1.2, 260),
 });
+let freeMode = false, ctlOn = false;
+const controls = {
+  get enabled() { return ctlOn; },
+  set enabled(v) {
+    ctlOn = v;
+    free.enabled = v && freeMode;
+    orbit.enabled = v && !freeMode;
+    if (orbit.enabled) { orbit.target.copy(TARGET); orbit.update(); }
+  },
+  update(dt) { if (freeMode) free.update(dt); else orbit.update(); },
+};
+function setFreeMode(on) {
+  freeMode = on;
+  $('#freeBtn').classList.toggle('on', on);
+  $('#freeBtn').setAttribute('aria-pressed', String(on));
+  if (!on) { // возвращаемся к центру: плавно разворачиваем камеру на галактику
+    flyFrom = gCam.position.clone();
+    targetFrom = gCam.position.clone().add(gCam.getWorldDirection(new THREE.Vector3()).multiplyScalar(60));
+    controls.enabled = false;
+    fly = 0; flyDur = 1.6; flyToEnd = false;
+  } else controls.enabled = ctlOn || fly < 0;
+}
 const viewer = createViewer({
   items,
   getRect: (i) => photos.screenRect(i, gCam),
@@ -88,7 +119,7 @@ $('#musicBtn').addEventListener('click', () => {
 
 // ── Замок → галактика ──
 let mode = 'lock', lock = null, fly = -1, introOn = false;
-let flyFrom = new THREE.Vector3(), targetFrom = TARGET.clone(), flyDur = 2.4;
+let flyFrom = new THREE.Vector3(), targetFrom = TARGET.clone(), flyDur = 2.4, flyToEnd = true;
 
 // Рывок сквозь сердце: звёзды галактики уже несутся, а замок ещё виден поверх и улетает в точку
 function startBlend() {
@@ -124,6 +155,17 @@ if (params.has('open')) {
   if (params.has('noprank')) startLock(false);
   else { mode = 'prank'; runPrank({ onDone: () => startLock(true) }); }
 }
+// Прогрев: один скрытый кадр галактики, пока виден экран загрузки — шейдеры компилируются,
+// текстуры (надписи, сердечки, фото) уходят в видеокарту заранее, и пролёт не подтормаживает
+{
+  const keep = gCam.position.clone(), keepQ = gCam.quaternion.clone();
+  gCam.position.copy(CAM_END); gCam.lookAt(TARGET);
+  renderer.compile(gScene, gCam);
+  galaxy.update(0, 0, gCam);
+  photos.update(0, 0, gCam);
+  composer.render(0);
+  gCam.position.copy(keep); gCam.quaternion.copy(keepQ);
+}
 $('#loading').classList.add('gone');
 
 // ── Клики по фото ──
@@ -146,7 +188,9 @@ $('#homeBtn').addEventListener('click', () => {
   controls.enabled = false;
   fly = 0;
   flyDur = 2.6;
+  flyToEnd = true;
 });
+$('#freeBtn').addEventListener('click', () => setFreeMode(!freeMode));
 
 // ── Цикл ──
 const clock = new THREE.Clock();
@@ -166,7 +210,8 @@ function loop() {
     } else if (fly >= 0) {
       fly = Math.min(1, fly + Math.min(rawDt, 0.25) / flyDur);
       const k = easeInOut(fly);
-      gCam.position.lerpVectors(flyFrom, CAM_END, k);
+      // «домой» — на общий план; выход из свободного полёта — только разворот к центру
+      if (flyToEnd) gCam.position.lerpVectors(flyFrom, CAM_END, k);
       gCam.lookAt(new THREE.Vector3().lerpVectors(targetFrom, TARGET, k));
       if (fly >= 1) { fly = -1; controls.enabled = true; }
     } else controls.update(dt);

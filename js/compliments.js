@@ -141,7 +141,6 @@ export function createCompliments({ scene, phrases, mobile, radius, rand, armAng
   scene.add(group);
 
   function update(t, vis, dim) {
-    group.visible = vis > 0.02;
     for (const m of mats) { m.uniforms.uTime.value = t; m.uniforms.uVis.value = vis; m.uniforms.uDim.value = dim; }
   }
   return { update };

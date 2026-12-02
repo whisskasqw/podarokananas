@@ -160,7 +160,6 @@ export function createHeartField({ scene, mobile, radius, rand, omega }) {
   const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), roll = new THREE.Quaternion(), scl = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 
   function update(t, camera, vis = 1) {
-    group.visible = vis > 0.02;
     for (const { mesh, data } of layers) {
       mesh.material.opacity = vis;
       for (let i = 0; i < data.length; i++) {

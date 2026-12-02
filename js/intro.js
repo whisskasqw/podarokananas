@@ -92,18 +92,19 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
   const baseFov = camera.fov;
 
   // Ключевые точки: [время, позиция]. Фото-точки достраиваются в start(), когда известно время старта
+  const K = 0.72; // темп всего пролёта: меньше — быстрее
   const START = new THREE.Vector3(-420, 700, 8200);
   // разгон → подлёт → широкий облёт над диском (видно, какая она огромная) → спуск в рукав
   const keys = [
     [0, START],
-    [3.2, new THREE.Vector3(-300, 560, 5600)],
-    [7.6, new THREE.Vector3(-90, 260, 1350)],
-    [13.0, new THREE.Vector3(-280, 150, 330)],
-    [16.4, new THREE.Vector3(-175, 30, 120)],
+    [3.2 * K, new THREE.Vector3(-300, 560, 5600)],
+    [7.6 * K, new THREE.Vector3(-90, 260, 1350)],
+    [13.0 * K, new THREE.Vector3(-280, 150, 330)],
+    [16.4 * K, new THREE.Vector3(-175, 30, 120)],
   ];
   // где хотим встретить фото: [время, радиус, азимут]
-  const SPOTS = [[19.2, 106, 2.45], [22.1, 82, 1.95], [25.0, 58, 1.4]];
-  const TAIL = [[28.4, new THREE.Vector3(55, 50, 125)], [32.7, camEnd.clone()]];
+  const SPOTS = [[19.2 * K, 106, 2.45], [22.1 * K, 82, 1.95], [25.0 * K, 58, 1.4]];
+  const TAIL = [[28.4 * K, new THREE.Vector3(55, 50, 125)], [32.7 * K, camEnd.clone()]];
   const END = TAIL[TAIL.length - 1][0];
 
   let curve = null, param = null, t0 = 0, time = -1, chosen = [], total = 1;
@@ -172,7 +173,7 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
     tmp.y = THREE.MathUtils.clamp(tmp.y, -0.35 * hl, 0.05 * hl) - 0.08 * hl;
     ahead.copy(camera.position).add(tmp.setLength(30));
     // в начале и в конце смотрим на центр галактики, в середине — по ходу полёта
-    const w = Math.max(1 - smooth(14.0, 16.6, time), smooth(25.4, 27.8, time));
+    const w = Math.max(1 - smooth(14.0 * K, 16.6 * K, time), smooth(25.4 * K, 27.8 * K, time));
     tmp.copy(ahead).lerp(target, w);
     look.lerp(tmp, Math.min(1, dt * 2));
     camera.lookAt(look);
