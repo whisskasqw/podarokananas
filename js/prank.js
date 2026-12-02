@@ -1,11 +1,15 @@
-// Розыгрыш перед настоящим подарком: нарочито ужасная «нейросетевая» открытка-квест.
-// Кривые анимации, смайлики, Comic Sans и котики, нарисованные «очень плохой моделью».
-// В конце — «Шутка!», и прилетает настоящий замок.
+// Розыгрыш перед настоящим подарком: нарочито кривая «нейросетевая» открытка-квест.
+// Розовая, милая и очень корявая. После неё молча прилетает настоящий замок.
 
 const $ = (s, el = document) => el.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// квест обязателен только в первый раз — потом его можно пропустить
+const DONE_KEY = 'podarok:quest-done';
+const wasDone = () => { try { return localStorage.getItem(DONE_KEY) === '1'; } catch { return false; } };
+const markDone = () => { try { localStorage.setItem(DONE_KEY, '1'); } catch {} };
 
 // ── Звуки «как из дешёвой открытки» ──
 let ac = null;
@@ -27,79 +31,87 @@ function tone(freq, dur = 0.15, type = 'square', vol = 0.05, when = 0, slide = 0
 }
 const sfx = {
   boing: () => tone(220, 0.35, 'sine', 0.12, 0, 500),
-  pop: () => tone(880, 0.08, 'square', 0.05, 0, -500),
-  nom: () => { tone(300, 0.08, 'square', 0.06); tone(240, 0.1, 'square', 0.06, 0.1); },
-  bad: () => { tone(140, 0.25, 'sawtooth', 0.07); tone(110, 0.3, 'sawtooth', 0.06, 0.2); },
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'square', 0.045, i * 0.1)),
+  pop: () => tone(880, 0.08, 'square', 0.04, 0, -500),
+  nom: () => { tone(300, 0.08, 'square', 0.05); tone(240, 0.1, 'square', 0.05, 0.1); },
+  bad: () => { tone(140, 0.25, 'sawtooth', 0.06); tone(110, 0.3, 'sawtooth', 0.05, 0.2); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'square', 0.04, i * 0.1)),
   whoosh: () => tone(900, 0.25, 'triangle', 0.05, 0, -700),
-  // «музыкальная открытка»: фальшивая мелодия на квадратной волне
+  purr: () => { for (let i = 0; i < 4; i++) tone(55 + Math.random() * 8, 0.09, 'sawtooth', 0.03, i * 0.1); },
   melody: () => [[523, 0], [523, 0.2], [587, 0.4], [523, 0.7], [698, 1.0], [660, 1.3], [523, 1.8], [523, 2.0], [587, 2.2], [523, 2.5], [784, 2.8], [698, 3.1]]
-    .forEach(([f, w]) => tone(f * (Math.random() < 0.25 ? 1.06 : 1), 0.22, 'square', 0.035, w)),
+    .forEach(([f, w]) => tone(f * (Math.random() < 0.25 ? 1.06 : 1), 0.22, 'square', 0.03, w)),
 };
 
-// ── Кот, нарисованный «нейросетью»: милый, но с ошибками (глаза разные, лишний хвост, шесть пальцев) ──
-function catSVG({ mood = 'happy', fat = 0, cupid = false, tint = '#f4a64a' } = {}) {
-  const w = 60 + fat * 9;
-  const eyes = mood === 'scared'
-    ? `<circle cx="80" cy="92" r="13" fill="#fff" stroke="#222" stroke-width="3"/><circle cx="80" cy="94" r="4"/>
-       <circle cx="122" cy="90" r="17" fill="#fff" stroke="#222" stroke-width="3"/><circle cx="124" cy="92" r="5"/>`
-    : `<ellipse cx="80" cy="92" rx="9" ry="12" fill="#2b2b2b"/><circle cx="83" cy="87" r="3.5" fill="#fff"/>
-       <ellipse cx="121" cy="91" rx="12" ry="11" fill="#2b2b2b"/><circle cx="125" cy="86" r="4" fill="#fff"/><circle cx="117" cy="95" r="2" fill="#fff"/>`;
-  const mouth = mood === 'scared'
-    ? `<ellipse cx="101" cy="122" rx="8" ry="11" fill="#7a1c2c"/>`
-    : mood === 'eat'
-      ? `<ellipse cx="101" cy="121" rx="12" ry="9" fill="#7a1c2c"/>`
-      : `<path d="M88 116 q6 9 13 0 q7 10 14 -1" fill="none" stroke="#2b2b2b" stroke-width="3" stroke-linecap="round"/>`;
-  const bow = cupid ? `
-    <g class="cat-wings"><path d="M40 150 q-38 -30 -30 -66 q18 22 40 30 q-22 8 -10 36z" fill="#fff" stroke="#bbb" stroke-width="2"/>
-    <path d="M162 150 q40 -26 34 -64 q-18 20 -42 26 q22 10 8 38z" fill="#fff" stroke="#bbb" stroke-width="2"/></g>
+// ── Кот «от нейросети»: милый, но с ошибками (глаза разные, два хвоста, шесть пальцев) ──
+function catSVG({ mood = 'happy', fat = 0, cupid = false } = {}) {
+  const fur = '#ffd6c9', line = '#e28a9b', belly = '#fff4f2';
+  const w = 58 + fat * 6;
+  const eyes = {
+    scared: `<circle cx="80" cy="92" r="13" fill="#fff" stroke="#5a2a3a" stroke-width="3"/><circle cx="80" cy="94" r="4" fill="#5a2a3a"/>
+      <circle cx="122" cy="90" r="17" fill="#fff" stroke="#5a2a3a" stroke-width="3"/><circle cx="124" cy="92" r="5" fill="#5a2a3a"/>`,
+    sleep: `<path d="M70 94 q10 8 20 0" fill="none" stroke="#5a2a3a" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M110 92 q12 9 24 -1" fill="none" stroke="#5a2a3a" stroke-width="3.5" stroke-linecap="round"/>`,
+    love: `<path d="M80 100 l-10 -10 a6 6 0 0 1 10 -7 a6 6 0 0 1 10 7z" fill="#ff3d7f"/><path d="M122 100 l-12 -12 a7 7 0 0 1 12 -8 a7 7 0 0 1 12 8z" fill="#ff3d7f"/>`,
+  }[mood] || `<ellipse cx="80" cy="92" rx="10" ry="13" fill="#5a2a3a"/><circle cx="83" cy="86" r="4" fill="#fff"/><circle cx="77" cy="97" r="1.8" fill="#fff"/>
+      <ellipse cx="121" cy="91" rx="13" ry="12" fill="#5a2a3a"/><circle cx="125" cy="85" r="4.5" fill="#fff"/><circle cx="117" cy="96" r="2" fill="#fff"/>`;
+  const mouth = {
+    scared: `<ellipse cx="101" cy="122" rx="8" ry="11" fill="#b0304f"/>`,
+    eat: `<ellipse cx="101" cy="121" rx="12" ry="9" fill="#b0304f"/>`,
+    yuck: `<path d="M86 122 l6 -5 l6 5 l6 -5 l6 5 l6 -5" fill="none" stroke="#5a2a3a" stroke-width="3" stroke-linecap="round"/>`,
+    sleep: `<path d="M94 118 q7 5 14 0" fill="none" stroke="#5a2a3a" stroke-width="3" stroke-linecap="round"/>`,
+  }[mood] || `<path d="M88 116 q6 9 13 0 q7 10 14 -1" fill="none" stroke="#5a2a3a" stroke-width="3" stroke-linecap="round"/>`;
+  const wings = cupid ? `
+    <path d="M40 150 q-38 -30 -30 -66 q18 22 40 30 q-22 8 -10 36z" fill="#fff" stroke="#f3a5b8" stroke-width="2"/>
+    <path d="M162 150 q40 -26 34 -64 q-18 20 -42 26 q22 10 8 38z" fill="#fff" stroke="#f3a5b8" stroke-width="2"/>
     <path d="M58 44 q42 -22 86 2" fill="none" stroke="#ffd34d" stroke-width="5" stroke-dasharray="4 3"/>` : '';
+  const zzz = mood === 'sleep' ? `<text x="150" y="40" font-size="28" fill="#c2547a" font-family="Comic Sans MS, Comic Neue, cursive">z<tspan dy="-12" font-size="20">z</tspan><tspan dy="-10" font-size="14">z</tspan></text>` : '';
   return `<svg viewBox="0 0 200 240" class="cat" aria-hidden="true">
-    ${bow}
-    <path d="M150 200 q55 -10 38 -70" fill="none" stroke="${tint}" stroke-width="12" stroke-linecap="round"/>
-    <path d="M156 206 q40 18 30 -24" fill="none" stroke="${tint}" stroke-width="9" stroke-linecap="round" opacity=".9"/>
-    <ellipse cx="100" cy="180" rx="${w}" ry="${50 + fat * 4}" fill="${tint}" stroke="#b8702a" stroke-width="3"/>
-    <ellipse cx="100" cy="188" rx="${w * 0.55}" ry="32" fill="#fff1dc"/>
-    <g fill="${tint}" stroke="#b8702a" stroke-width="3">
-      <ellipse cx="70" cy="225" rx="20" ry="11"/><ellipse cx="132" cy="225" rx="20" ry="11"/>
-    </g>
-    <g stroke="#b8702a" stroke-width="2">${[0, 1, 2, 3, 4, 5].map((i) => `<line x1="${117 + i * 5}" y1="219" x2="${117 + i * 5}" y2="232"/>`).join('')}</g>
-    <path d="M52 66 l6 -46 l32 28z" fill="${tint}" stroke="#b8702a" stroke-width="3"/>
-    <path d="M128 44 l30 -30 l4 56z" fill="${tint}" stroke="#b8702a" stroke-width="3"/>
-    <path d="M60 58 l3 -26 l17 16z" fill="#ffb3c1"/>
-    <ellipse cx="100" cy="98" rx="58" ry="50" fill="${tint}" stroke="#b8702a" stroke-width="3"/>
-    <path d="M70 60 q8 10 0 20 M96 54 q6 8 0 18 M122 58 q6 10 -2 18" fill="none" stroke="#c97a2c" stroke-width="4"/>
+    ${wings}
+    <path d="M150 200 q55 -10 38 -70" fill="none" stroke="${fur}" stroke-width="13" stroke-linecap="round"/>
+    <path d="M150 200 q55 -10 38 -70" fill="none" stroke="${line}" stroke-width="2" stroke-dasharray="3 9"/>
+    <path d="M156 206 q40 18 30 -24" fill="none" stroke="${fur}" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cx="100" cy="180" rx="${w}" ry="${50 + fat * 3}" fill="${fur}" stroke="${line}" stroke-width="3"/>
+    <ellipse cx="100" cy="188" rx="${w * 0.55}" ry="32" fill="${belly}"/>
+    <path d="M92 182 l-4 -4 a3 3 0 0 1 4 -3 a3 3 0 0 1 4 3z" fill="#ff8fab"/>
+    <g fill="${fur}" stroke="${line}" stroke-width="3"><ellipse cx="70" cy="225" rx="20" ry="11"/><ellipse cx="132" cy="225" rx="20" ry="11"/></g>
+    <g stroke="${line}" stroke-width="2">${[0, 1, 2, 3, 4, 5].map((i) => `<line x1="${117 + i * 5}" y1="219" x2="${117 + i * 5}" y2="232"/>`).join('')}</g>
+    <path d="M52 66 l6 -46 l32 28z" fill="${fur}" stroke="${line}" stroke-width="3"/>
+    <path d="M128 44 l30 -30 l4 56z" fill="${fur}" stroke="${line}" stroke-width="3"/>
+    <path d="M60 58 l3 -26 l17 16z" fill="#ffadc2"/><path d="M136 46 l18 -18 l2 30z" fill="#ffadc2"/>
+    <ellipse cx="100" cy="98" rx="58" ry="50" fill="${fur}" stroke="${line}" stroke-width="3"/>
+    <path d="M86 52 q-6 -12 6 -14 q10 8 -6 14z" fill="#ff6f9c"/><path d="M92 50 q12 -10 18 0 q-8 8 -18 0z" fill="#ff6f9c"/>
     ${eyes}
     <path d="M96 106 l10 0 l-5 7z" fill="#ff7b9c"/>
     ${mouth}
-    <g stroke="#2b2b2b" stroke-width="1.6" fill="none">
+    <g stroke="#7a4a5a" stroke-width="1.6" fill="none">
       <path d="M60 110 l-40 -8 M60 115 l-44 2 M62 120 l-38 12"/>
       <path d="M140 108 l46 -12 M141 113 l50 -2 M141 118 l44 8 M140 123 l40 16 M139 127 l30 22"/>
     </g>
-    <ellipse cx="68" cy="116" rx="9" ry="5" fill="#ff9db0" opacity=".7"/><ellipse cx="136" cy="114" rx="11" ry="6" fill="#ff9db0" opacity=".7"/>
+    <ellipse cx="66" cy="116" rx="10" ry="6" fill="#ff8fab" opacity=".75"/><ellipse cx="138" cy="114" rx="12" ry="7" fill="#ff8fab" opacity=".75"/>
+    ${zzz}
   </svg>`;
 }
 
 function bowSVG() {
   return `<svg viewBox="0 0 120 120" class="bow" aria-hidden="true">
-    <path d="M14 100 Q60 -30 106 100" fill="none" stroke="#8b4a1c" stroke-width="7" stroke-linecap="round"/>
+    <path d="M14 100 Q60 -30 106 100" fill="none" stroke="#c2547a" stroke-width="7" stroke-linecap="round"/>
     <path class="string" d="M14 100 L60 100 L106 100" fill="none" stroke="#fff" stroke-width="2"/>
     <g class="nock"><line x1="60" y1="100" x2="60" y2="18" stroke="#ffd34d" stroke-width="4"/>
     <path d="M60 6 l-9 16 h18z" fill="#ff2d6f"/><path d="M60 100 l-8 10 M60 100 l8 10" stroke="#ff7aa8" stroke-width="4"/></g>
   </svg>`;
 }
 
-// ── Каркас открытки ──
+const SPARK = ['✨', '💖', '🌸', '💕', '🎀', '💗', '🩷'];
+const sparkles = (n) => `<div class="pk-sparkles" aria-hidden="true">${Array.from({ length: n }, () => `<span style="left:${rand(0, 94)}%;top:${rand(0, 94)}%;animation-delay:${rand(0, 2)}s">${pick(SPARK)}</span>`).join('')}</div>`;
+const WATER = '<p class="pk-water">ЛюбовьGPT v0.3 (пробная версия) • не является открыткой</p>';
+
 function frame(root, { title, hint, step }) {
-  root.innerHTML = `
-    <div class="pk-sparkles" aria-hidden="true">${Array.from({ length: 18 }, () => `<span style="left:${rand(0, 96)}%;top:${rand(0, 96)}%;animation-delay:${rand(0, 2)}s">${pick(['✨', '💖', '⭐', '🌸', '💕', '🦋'])}</span>`).join('')}</div>
+  root.innerHTML = `${sparkles(14)}
     <header class="pk-head">
-      <p class="pk-step">Шаг ${step} из 5 ${'💗'.repeat(step)}</p>
+      <p class="pk-step">шаг ${step}/5 ${'🩷'.repeat(step)}</p>
       <h2 class="pk-title">${title}</h2>
-      <p class="pk-hint">${hint}</p>
+      ${hint ? `<p class="pk-hint">${hint}</p>` : ''}
     </header>
-    <main class="pk-stage"></main>
-    <p class="pk-water">сгенерировано нейросетью ЛюбовьGPT v0.3 (пробная версия) • не является открыткой</p>`;
+    <main class="pk-stage"></main>${WATER}`;
   return $('.pk-stage', root);
 }
 function floatText(stage, text, x, y, cls = '') {
@@ -111,24 +123,55 @@ function floatText(stage, text, x, y, cls = '') {
   setTimeout(() => el.remove(), 1400);
 }
 
-// ── Сцена 1: открытка с убегающей кнопкой ──
+// ── 0. Предложение пропустить: в первый раз — не получится ──
+function sceneIntro(root) {
+  return new Promise((done) => {
+    const seen = wasDone();
+    root.innerHTML = `${sparkles(16)}
+      <div class="pk-modal">
+        <p class="pk-modal-emoji">🎀🐱🎀</p>
+        <p class="pk-modal-title">${seen ? 'Ты уже проходила квест 🙈' : 'Тут маленький квест 💗'}</p>
+        <p class="pk-modal-sub">${seen ? 'Можно пропустить' : 'минуты три, честно'}</p>
+        <div class="pk-modal-btns">
+          <button class="pk-btn pk-go" type="button">${seen ? 'Пройти ещё раз' : 'Начать ✨'}</button>
+          <button class="pk-skip" type="button">Пропустить</button>
+        </div>
+      </div>${WATER}`;
+    const skip = $('.pk-skip', root);
+    let tries = 0;
+    $('.pk-go', root).addEventListener('click', () => { audio(); sfx.pop(); done('play'); });
+    skip.addEventListener('click', () => {
+      audio();
+      if (seen) { done('skip'); return; }
+      tries++;
+      sfx.boing();
+      if (tries === 1) skip.textContent = 'точно? 🥺';
+      else if (tries === 2) skip.textContent = 'ну совсем точно?';
+      else {
+        skip.textContent = 'нельзя 😝';
+        skip.classList.add('pk-fall');
+        setTimeout(() => skip.remove(), 1300);
+      }
+    });
+  });
+}
+
+// ── 1. Обложка с убегающей кнопкой ──
 function sceneCover(root) {
   return new Promise((done) => {
-    root.innerHTML = `
-      <div class="pk-sparkles" aria-hidden="true">${Array.from({ length: 30 }, () => `<span style="left:${rand(0, 96)}%;top:${rand(0, 96)}%;animation-delay:${rand(0, 2)}s">${pick(['✨', '💖', '🌹', '💕', '🎉', '🥰', '💐'])}</span>`).join('')}</div>
+    root.innerHTML = `${sparkles(24)}
       <div class="pk-cover">
-        <p class="pk-wordart">С ГОДОВЩИНОЙ</p>
-        <p class="pk-wordart pk-wa2">ЛЮБИМАЯ!!!!!11</p>
-        <div class="pk-emoji-row">🌹💖🥰💐💕🎂🍾😘</div>
-        <p class="pk-poem">Ты как солнце ☀️ ты как луна 🌙<br>ты как wi-fi 📶 ты мне нужна!!!<br><small>— стих сгенерирован автоматически</small></p>
-        <button class="pk-btn pk-run" type="button">🎁 ОТКРЫТЬ ОТКРЫТКУ 🎁</button>
-      </div>
-      <p class="pk-water">сгенерировано нейросетью ЛюбовьGPT v0.3 (пробная версия)</p>`;
+        <p class="pk-wordart">С годовщиной</p>
+        <p class="pk-wordart pk-wa2">любимая!!!11</p>
+        <div class="pk-emoji-row">🌹💖🥰🎀💕</div>
+        <p class="pk-poem">ты как солнце ☀️ ты как луна 🌙<br>ты как wi-fi 📶 ты мне нужна</p>
+        <button class="pk-btn pk-run" type="button">🎁 открыть 🎁</button>
+      </div>${WATER}`;
     const btn = $('.pk-run', root);
-    const lines = ['ой 🙈', 'не поймаешь 😜', 'ладно ладно 😅'];
-    let dodges = 0, started = false;
+    const lines = ['ой 🙈', 'не поймаешь 😜', 'ладно 😅'];
+    let dodges = 0;
+    sfx.melody();
     const run = (e) => {
-      if (!started) { started = true; sfx.melody(); }
       if (dodges >= 3) return;
       e.preventDefault();
       const r = root.getBoundingClientRect(), b = btn.getBoundingClientRect();
@@ -139,7 +182,7 @@ function sceneCover(root) {
       floatText(root, lines[dodges], x + b.width / 2, y - 10);
       sfx.boing();
       dodges++;
-      if (dodges === 3) btn.textContent = '🎁 ну жми уже 🎁';
+      if (dodges === 3) btn.textContent = '🎁 ну жми 🎁';
     };
     btn.addEventListener('pointerdown', run);
     btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') run(e); });
@@ -147,105 +190,149 @@ function sceneCover(root) {
   });
 }
 
-// ── Сцена 2: покорми котика ──
+// ── 2. Котик: лови еду, не лови гадость, потом погладь ──
+const GOOD = ['🐟', '🍣', '🥛', '🍤', '🐟'];
+const BAD = ['🥒', '🥦', '🧦'];
 function sceneFeed(root) {
   return new Promise((done) => {
-    const stage = frame(root, { step: 1, title: 'Покорми котика!!! 😿', hint: 'Котик очень голодный. Нажимай на рыбки 🐟 чтобы покормить' });
-    stage.innerHTML = `<div class="pk-cat-wrap"><div class="pk-bubble">мяу. я голоден 🥺</div><div class="pk-cat"></div><p class="pk-meter">Сытость котика: <b>0</b>/5</p></div>`;
-    const catBox = $('.pk-cat', stage), bubble = $('.pk-bubble', stage), meter = $('.pk-meter b', stage);
-    let fed = 0, cucumber = false;
-    const draw = (mood) => { catBox.innerHTML = catSVG({ mood, fat: fed }); };
-    draw('happy');
-    const fishes = [];
-    function spawn() {
-      if (fed >= 5) return;
-      const f = document.createElement('button');
-      f.type = 'button';
-      const isCuc = fed === 3 && !cucumber;
-      f.className = 'pk-fish';
-      f.textContent = isCuc ? '🥒' : pick(['🐟', '🐠', '🐡', '🍣']);
-      f.dataset.cuc = isCuc ? '1' : '';
+    const stage = frame(root, { step: 1, title: 'Покорми котика 😿', hint: 'води котика пальцем и лови 🐟 · 🥒 не лови' });
+    stage.innerHTML = `
+      <p class="pk-meter">сытость <b>0</b>/<i>6</i></p>
+      <div class="pk-feedcat"><div class="pk-bubble">мяу 🥺</div><div class="pk-cat"></div></div>
+      <div class="pk-pet" hidden><i></i><span>мурчание</span></div>`;
+    const cat = $('.pk-feedcat', stage), catBox = $('.pk-cat', stage), bubble = $('.pk-bubble', stage);
+    const meterB = $('.pk-meter b', stage), meterI = $('.pk-meter i', stage);
+    const petBar = $('.pk-pet', stage), petFill = $('.pk-pet i', stage);
+    let goal = 6, fed = 0, trolled = false, phase = 'catch', mood = 'happy', moodT = 0;
+    let catX = stage.clientWidth / 2, targetX = catX, raf = 0, last = performance.now(), spawnT = 0.3, pet = 0, petHearts = 0;
+    const foods = [];
+    const draw = () => { catBox.innerHTML = catSVG({ mood, fat: fed }); };
+    const setMood = (m, t = 0.6) => { mood = m; moodT = t; draw(); };
+    draw();
+
+    let lastP = null;
+    const move = (e) => {
       const r = stage.getBoundingClientRect();
-      f.style.left = rand(8, r.width - 60) + 'px';
-      f.style.top = rand(4, r.height * 0.42) + 'px';
-      f.style.animationDuration = rand(1.2, 2.4) + 's';
-      stage.appendChild(f);
-      fishes.push(f);
-      f.addEventListener('click', () => eat(f), { once: true });
-    }
-    function eat(f) {
-      const c = catBox.getBoundingClientRect(), s = stage.getBoundingClientRect(), fr = f.getBoundingClientRect();
-      f.style.transition = 'left .45s cubic-bezier(.6,-0.4,.4,1.6), top .45s cubic-bezier(.6,-0.4,.4,1.6), transform .45s';
-      f.style.animation = 'none';
-      f.style.left = (c.left - s.left + c.width / 2 - fr.width / 2) + 'px';
-      f.style.top = (c.top - s.top + c.height * 0.45) + 'px';
-      f.style.transform = 'scale(.3) rotate(720deg)';
-      setTimeout(() => {
-        f.remove();
-        if (f.dataset.cuc) {
-          cucumber = true;
-          draw('scared');
-          catBox.classList.add('pk-jump');
-          bubble.textContent = 'ОГУРЕЦ?!?! 😱😱😱';
-          sfx.bad();
-          setTimeout(() => { catBox.classList.remove('pk-jump'); draw('happy'); bubble.textContent = 'больше так не делай 😾'; spawn(); }, 1300);
-          return;
+      if (phase === 'catch') targetX = Math.max(40, Math.min(r.width - 40, e.clientX - r.left));
+      else if (phase === 'pet') {
+        // гладим: движение пальцем по котику
+        const c = catBox.getBoundingClientRect();
+        if (e.clientX > c.left && e.clientX < c.right && e.clientY > c.top && e.clientY < c.bottom) {
+          const d = lastP ? Math.hypot(e.clientX - lastP.x, e.clientY - lastP.y) : 0;
+          pet = Math.min(1, pet + Math.min(d, 60) / 1400 + 0.004);
+          if (pet * 12 > petHearts) { petHearts++; floatText(stage, pick(['💗', '💕', 'мрр', '🩷']), e.clientX - r.left, e.clientY - r.top - 20); sfx.purr(); }
         }
-        fed++;
-        meter.textContent = fed;
-        draw('eat');
-        sfx.nom();
-        bubble.textContent = pick(['ням 😋', 'ням ням', 'вкусна 😻', 'ещё!!!', 'мрррр']);
-        setTimeout(() => draw('happy'), 400);
-        if (fed >= 5) {
-          fishes.forEach((x) => x.remove());
-          bubble.textContent = 'я сыт. теперь я КУПИДОН 💘';
-          sfx.win();
-          setTimeout(done, 1600);
-        } else spawn();
-      }, 460);
+      }
+      lastP = { x: e.clientX, y: e.clientY };
+    };
+    stage.addEventListener('pointermove', move);
+    stage.addEventListener('pointerdown', move);
+
+    function spawn() {
+      const bad = fed >= 1 && Math.random() < 0.33;
+      const el = document.createElement('div');
+      el.className = 'pk-food';
+      el.textContent = bad ? pick(BAD) : pick(GOOD);
+      stage.appendChild(el);
+      foods.push({ el, bad, x: rand(30, stage.clientWidth - 30), y: -40, v: rand(140, 210) + fed * 12, rot: rand(-200, 200) });
     }
-    spawn(); spawn(); spawn();
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const W = stage.clientWidth, H = stage.clientHeight;
+      catX += (targetX - catX) * Math.min(1, dt * 9);
+      cat.style.left = catX + 'px';
+      cat.style.transform = `translateX(-50%) rotate(${(targetX - catX) * 0.08}deg)`;
+      if (moodT > 0 && (moodT -= dt) <= 0 && phase === 'catch') { mood = 'happy'; draw(); }
+
+      if (phase === 'catch') {
+        if ((spawnT -= dt) <= 0) { spawn(); spawnT = rand(0.7, 1.1); }
+        const catTop = H - catBox.clientHeight * 0.95;
+        for (let i = foods.length - 1; i >= 0; i--) {
+          const f = foods[i];
+          f.y += f.v * dt;
+          f.el.style.transform = `translate(${f.x}px, ${f.y}px) rotate(${f.rot * f.y / 300}deg)`;
+          if (f.y > catTop && f.y < catTop + 50 && Math.abs(f.x - catX) < catBox.clientWidth * 0.42) {
+            f.el.remove(); foods.splice(i, 1);
+            if (f.bad) {
+              fed = Math.max(0, fed - 1);
+              setMood(f.el.textContent === '🥒' ? 'scared' : 'yuck', 1.1);
+              bubble.textContent = f.el.textContent === '🥒' ? 'ОГУРЕЦ 😱' : 'фу 🤢';
+              cat.classList.remove('pk-jump'); void cat.offsetWidth; cat.classList.add('pk-jump');
+              sfx.bad();
+            } else {
+              fed++;
+              setMood('eat', 0.4);
+              bubble.textContent = pick(['ням 😋', 'вкусна', 'ещё!!', 'мрр 💗']);
+              floatText(stage, '💗', catX, catTop - 10);
+              sfx.nom();
+            }
+            meterB.textContent = fed;
+            // троллинг: на «почти всё» котик поднимает планку
+            if (fed === goal - 1 && !trolled) {
+              trolled = true; goal = 7;
+              setTimeout(() => { meterI.textContent = '7'; meterI.classList.add('pk-shake'); bubble.textContent = 'я передумал. 7 😼'; sfx.boing(); }, 500);
+            }
+            if (fed >= goal) startPet();
+          } else if (f.y > H + 40) { f.el.remove(); foods.splice(i, 1); }
+        }
+      }
+      if (phase === 'pet') {
+        petFill.style.width = (pet * 100) + '%';
+        if (pet >= 1) {
+          phase = 'end';
+          setMood('sleep');
+          bubble.textContent = 'zzz…';
+          sfx.win();
+          setTimeout(() => { setMood('love'); bubble.textContent = 'я стал КУПИДОНОМ 💘'; }, 1400);
+          setTimeout(() => { cancelAnimationFrame(raf); done(); }, 2900);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    function startPet() {
+      phase = 'pet';
+      foods.forEach((f) => f.el.remove()); foods.length = 0;
+      targetX = stage.clientWidth / 2;
+      setMood('love');
+      bubble.textContent = 'погладь меня 🫳';
+      $('.pk-hint', root).textContent = 'гладь котика пальцем, пока не замурчит';
+      petBar.hidden = false;
+      sfx.win();
+    }
+    raf = requestAnimationFrame(tick);
   });
 }
 
-// ── Сцена 3: лук Купидона ──
+// ── 3. Лук Купидона ──
 function sceneBow(root) {
   return new Promise((done) => {
-    const stage = frame(root, { step: 2, title: 'Помоги Купидону!! 💘🏹', hint: 'Зажми палец, чтобы натянуть лук, и отпусти, чтобы выстрелить в сердечко. Нужно 3 попадания' });
+    const stage = frame(root, { step: 2, title: 'Помоги Купидону 🏹', hint: 'зажми — натяни, отпусти — стреляй · 3 попадания' });
     stage.innerHTML = `
       <div class="pk-target">💖</div>
-      <p class="pk-score">Попаданий: <b>0</b>/3</p>
-      <div class="pk-archer"><div class="pk-cat pk-cat-small">${catSVG({ cupid: true, tint: '#f2b562' })}</div>${bowSVG()}</div>
-      <div class="pk-power"><i></i><span>СИЛА ЛЮБВИ</span></div>`;
+      <p class="pk-score">попаданий <b>0</b>/3</p>
+      <div class="pk-archer"><div class="pk-cat pk-cat-small">${catSVG({ cupid: true })}</div>${bowSVG()}</div>
+      <div class="pk-power"><i></i><span>сила любви</span></div>`;
     const target = $('.pk-target', stage), score = $('.pk-score b', stage), power = $('.pk-power i', stage);
     const bow = $('.bow', stage), string = $('.string', stage), nock = $('.nock', stage);
     let hits = 0, missed = 0, pull = 0, pulling = false, tx = 0.5, dir = 1, raf = 0, last = performance.now(), dodgeT = 0;
-    const misses = ['МИМО 😭', 'почти!!', 'сердечко увернулось 😂', 'целься лучше 🙃', 'ай', 'промах.exe'];
+    const misses = ['мимо 😭', 'почти!!', 'ай', 'промах.exe', 'целься 🙃'];
     function tick(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const speed = 0.28 + hits * 0.12;
-      tx += dir * speed * dt;
+      tx += dir * (0.28 + hits * 0.12) * dt;
       if (tx > 0.86) { tx = 0.86; dir = -1; } if (tx < 0.14) { tx = 0.14; dir = 1; }
       dodgeT -= dt;
-      const wob = Math.sin(now / 180) * 10;
       target.style.left = (tx * 100) + '%';
-      target.style.transform = `translate(-50%, ${wob}px) rotate(${Math.sin(now / 300) * 20}deg)`;
+      target.style.transform = `translate(-50%, ${Math.sin(now / 180) * 10}px) rotate(${Math.sin(now / 300) * 20}deg)`;
       if (pulling) pull = Math.min(1, pull + dt * 1.7);
       power.style.width = (pull * 100) + '%';
-      const py = 100 + pull * 14;
-      string.setAttribute('d', `M14 100 L60 ${py} L106 100`);
+      string.setAttribute('d', `M14 100 L60 ${100 + pull * 14} L106 100`);
       nock.setAttribute('transform', `translate(0 ${pull * 14})`);
       raf = requestAnimationFrame(tick);
     }
     raf = requestAnimationFrame(tick);
     const down = (e) => { e.preventDefault(); pulling = true; pull = 0; audio(); };
-    const up = () => {
-      if (!pulling) return;
-      pulling = false;
-      shoot(pull);
-      pull = 0;
-    };
+    const up = () => { if (!pulling) return; pulling = false; shoot(pull); pull = 0; };
     stage.addEventListener('pointerdown', down);
     addEventListener('pointerup', up);
     function shoot(p) {
@@ -260,7 +347,6 @@ function sceneBow(root) {
       const tRect = target.getBoundingClientRect();
       const ty = tRect.top - s.top + tRect.height / 2;
       const strong = p > 0.35;
-      // слабый выстрел — стрела жалко падает
       const flight = strong ? 330 : 700;
       const endY = strong ? ty : y0 - 90;
       const drift = strong ? 0 : rand(-60, 60);
@@ -270,18 +356,14 @@ function sceneBow(root) {
       ], { duration: flight, easing: strong ? 'cubic-bezier(.2,.7,.4,1)' : 'ease-in', fill: 'forwards' });
       setTimeout(() => {
         const t2 = target.getBoundingClientRect();
-        // после нескольких промахов подряд сердечко «жалеет» и подставляется
-        const mercy = missed >= 4;
+        const mercy = missed >= 4; // после промахов сердечко «жалеет» и подставляется
         const hitX = mercy || Math.abs((t2.left + t2.width / 2) - (s.left + x0)) < t2.width * 0.9;
-        // иногда сердечко уворачивается в последний момент
         const dodge = !mercy && hitX && strong && hits < 2 && Math.random() < 0.25 && dodgeT <= 0;
         if (strong && hitX && !dodge) {
-          hits++;
+          hits++; missed = 0;
           score.textContent = hits;
-          if (mercy) floatText(stage, 'сердечко сжалилось 🥺', s.width / 2, s.height * 0.5, 'pk-good');
-          missed = 0;
           target.classList.remove('pk-hit'); void target.offsetWidth; target.classList.add('pk-hit');
-          floatText(stage, pick(['ПОПАЛ 💘', 'В САМОЕ СЕРДЦЕ', 'вау 😍']), t2.left - s.left + t2.width / 2, t2.top - s.top, 'pk-good');
+          floatText(stage, mercy ? 'сжалилось 🥺' : pick(['попал 💘', 'в сердце!', 'вау 😍']), t2.left - s.left + t2.width / 2, t2.top - s.top, 'pk-good');
           sfx.win();
           arrow.remove();
           if (hits >= 3) {
@@ -294,7 +376,7 @@ function sceneBow(root) {
         } else {
           if (strong) missed++;
           if (dodge) { dodgeT = 2; tx += dir * 0.18; }
-          floatText(stage, dodge ? 'хаха увернулось 😜' : strong ? pick(misses) : 'слабенько 🥲 натяни сильнее', s.width / 2, s.height * 0.45, 'pk-bad');
+          floatText(stage, dodge ? 'увернулось 😜' : strong ? pick(misses) : 'слабенько 🥲', s.width / 2, s.height * 0.45, 'pk-bad');
           sfx.bad();
           arrow.style.opacity = '.4';
           setTimeout(() => arrow.remove(), 600);
@@ -304,31 +386,31 @@ function sceneBow(root) {
   });
 }
 
-// ── Сцена 4: капча ──
+// ── 4. Капча ──
 function sceneCaptcha(root) {
   return new Promise((done) => {
-    const stage = frame(root, { step: 3, title: 'Подтвердите что вы не робот 🤖', hint: 'Выберите ВСЕ картинки, где есть ЛЮБОВЬ 💕' });
+    const stage = frame(root, { step: 3, title: 'Вы не робот? 🤖', hint: 'выберите всё, где есть любовь 💕' });
     const cells = ['🐱', '🍕', '💖', '🧦', '😻', '🥔', '🌹', '🐟', '💌'];
     stage.innerHTML = `<div class="pk-captcha">${cells.map((c, i) => `<button type="button" class="pk-cell" data-i="${i}">${c}</button>`).join('')}</div>
-      <label class="pk-robot"><input type="checkbox"> я не робот 🙂</label>
-      <button class="pk-btn pk-ok" type="button">ПОДТВЕРДИТЬ</button>
+      <label class="pk-robot"><input type="checkbox"> я не робот</label>
+      <button class="pk-btn pk-ok" type="button">готово</button>
       <p class="pk-verdict"></p>`;
     let tries = 0;
     stage.querySelectorAll('.pk-cell').forEach((b) => b.addEventListener('click', () => { b.classList.toggle('on'); sfx.pop(); }));
     const robot = $('.pk-robot input', stage);
     robot.addEventListener('change', () => {
       sfx.pop();
-      if (robot.checked && tries === 0) setTimeout(() => { robot.checked = false; $('.pk-verdict', stage).textContent = 'вы слишком быстро нажали. подозрительно 🤨'; }, 500);
+      if (robot.checked && tries === 0) setTimeout(() => { robot.checked = false; $('.pk-verdict', stage).textContent = 'слишком быстро. подозрительно 🤨'; }, 500);
     });
     $('.pk-ok', stage).addEventListener('click', () => {
       tries++;
       const v = $('.pk-verdict', stage);
       if (tries === 1) {
-        v.textContent = '❌ НЕВЕРНО. Любовь есть на ВСЕХ картинках 🥺 даже на картошке';
+        v.textContent = '❌ неверно. любовь везде 🥺 даже в картошке';
         sfx.bad();
         stage.querySelectorAll('.pk-cell').forEach((b, i) => setTimeout(() => { b.classList.add('on'); sfx.pop(); }, 150 * i));
       } else {
-        v.textContent = '✅ Вы не робот. Наверное. 🤖💕';
+        v.textContent = '✅ вы не робот. наверное';
         sfx.win();
         setTimeout(done, 1200);
       }
@@ -336,14 +418,14 @@ function sceneCaptcha(root) {
   });
 }
 
-// ── Сцена 5: торт с «волшебными» свечами ──
+// ── 5. Торт с «волшебными» свечами ──
 function sceneCake(root) {
   return new Promise((done) => {
-    const stage = frame(root, { step: 4, title: 'Задуй свечки!!! 🎂', hint: 'Нажимай на огоньки. Все свечи должны погаснуть одновременно' });
+    const stage = frame(root, { step: 4, title: 'Задуй свечки 🎂', hint: 'тыкай на огоньки' });
     const N = 6, trick = new Set([1, 4]);
     stage.innerHTML = `<div class="pk-cake">
         <div class="pk-candles">${Array.from({ length: N }, (_, i) => `<button type="button" class="pk-candle" data-i="${i}" style="--h:${rand(46, 74)}px;--r:${rand(-14, 14)}deg"><i></i></button>`).join('')}</div>
-        <div class="pk-cake-body"><span>С ГОДОВЩИНОЙ!!</span></div>
+        <div class="pk-cake-body"><span>с годовщиной!!</span></div>
         <div class="pk-cake-body pk-cake-low"><span>🍓 🍓 🍓 🍓</span></div>
       </div>
       <p class="pk-verdict"></p>`;
@@ -353,19 +435,18 @@ function sceneCake(root) {
       if (finished || c.classList.contains('out')) return;
       c.classList.add('out');
       sfx.pop();
-      const i = +c.dataset.i;
-      if (trick.has(i) && relights < 4) {
+      if (trick.has(+c.dataset.i) && relights < 4) {
         setTimeout(() => {
           if (finished) return;
           relights++;
           c.classList.remove('out');
           sfx.boing();
-          $('.pk-verdict', stage).textContent = pick(['свеча волшебная 🪄 она снова горит', 'хихи 🔥', 'не так быстро 😏', 'это свеча-приколюха']);
+          $('.pk-verdict', stage).textContent = pick(['свеча волшебная 🪄', 'хихи 🔥', 'не так быстро 😏']);
         }, 1100);
       }
       if (candles.every((x) => x.classList.contains('out'))) {
         finished = true;
-        $('.pk-verdict', stage).textContent = '🎉 Загадай желание!!! (желание отправлено на сервер)';
+        $('.pk-verdict', stage).textContent = '🎉 загадай желание (отправлено на сервер)';
         sfx.win();
         setTimeout(done, 1700);
       }
@@ -373,45 +454,74 @@ function sceneCake(root) {
   });
 }
 
-// ── Сцена 6: генератор комплиментов и «идеальная открытка» ──
+// ── 6. Генератор комплиментов и оценка открытки ──
 const COMPLIMENTS = [
-  'Ты прекраснее, чем 4К разрешение на телевизоре 📺',
   'Твои глаза как два красивых JPEG-файла 👀',
-  'Ты моя любимая ошибка 404: моё сердце не найдено без тебя 💔➡️💖',
-  'Ты как зарядка на 1%: без тебя я сразу выключаюсь 🔋',
-  'Ты красивая как котик, но человек 🐱👩',
-  'Я люблю тебя больше, чем нейросеть любит слово «безусловно» 🤖',
+  'Ты прекраснее 4К на телевизоре 📺',
+  'Без тебя я как зарядка на 1% 🔋',
+  'Ты красивая как котик, но человек 🐱',
+  'Люблю тебя больше, чем нейросеть любит слово «безусловно» 🤖',
+  'Ты моя любимая ошибка 404 💔➡️💖',
 ];
 function sceneGenerator(root) {
   return new Promise((done) => {
-    const stage = frame(root, { step: 5, title: 'Генератор комплиментов ✨🤖✨', hint: 'Нажми 3 раза, чтобы сгенерировать комплимент' });
-    stage.innerHTML = `<div class="pk-gen"><p class="pk-out">…</p><button class="pk-btn pk-gen-btn" type="button">✨ СГЕНЕРИРОВАТЬ ✨</button><p class="pk-count">0/3</p></div>`;
+    const stage = frame(root, { step: 5, title: 'Комплимент ✨', hint: 'нажми 3 раза' });
+    stage.innerHTML = `<div class="pk-gen"><p class="pk-out">…</p><button class="pk-btn pk-gen-btn" type="button">✨ сгенерировать ✨</button><p class="pk-count">0/3</p></div>`;
     const out = $('.pk-out', stage), btn = $('.pk-gen-btn', stage), count = $('.pk-count', stage);
     const pool = [...COMPLIMENTS].sort(() => Math.random() - 0.5);
     let n = 0, typing = false;
     btn.addEventListener('click', async () => {
-      if (typing) return;
-      if (n >= 3) { finale(root).then(done); return; }
+      if (typing || n >= 3) return;
       typing = true;
       out.textContent = '';
-      const text = pool[n];
-      for (const ch of text) { out.textContent += ch; if (Math.random() < 0.3) tone(rand(600, 1200), 0.03, 'square', 0.02); await wait(rand(18, 55)); }
+      for (const ch of pool[n]) { out.textContent += ch; if (Math.random() < 0.3) tone(rand(600, 1200), 0.03, 'square', 0.02); await wait(rand(18, 55)); }
       n++;
       count.textContent = `${n}/3`;
       typing = false;
-      if (n === 3) btn.textContent = '🪄 СГЕНЕРИРОВАТЬ ИДЕАЛЬНУЮ ОТКРЫТКУ 🪄';
+      if (n === 3) setTimeout(() => rate(root).then(done), 1300);
     });
   });
 }
 
-// «Генерация идеальной открытки» → зависание → глитч → трещины → «Шутка»
+// оценка: любые звёзды превращаются в пять
+function rate(root) {
+  return new Promise((done) => {
+    root.innerHTML = `${sparkles(12)}<div class="pk-modal">
+        <p class="pk-modal-title">Оцените открытку</p>
+        <div class="pk-stars">${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-i="${i}">☆</button>`).join('')}</div>
+        <p class="pk-modal-sub pk-rate-msg"> </p>
+      </div>${WATER}`;
+    const stars = [...root.querySelectorAll('.pk-stars button')];
+    const msg = $('.pk-rate-msg', root);
+    let answered = false;
+    stars.forEach((b) => b.addEventListener('click', async () => {
+      if (answered) return;
+      answered = true;
+      const n = +b.dataset.i;
+      stars.forEach((s, i) => { s.textContent = i < n ? '★' : '☆'; });
+      sfx.pop();
+      await wait(500);
+      if (n < 5) {
+        msg.textContent = 'кажется, вы промахнулись 🙂';
+        for (let i = n; i < 5; i++) { await wait(260); stars[i].textContent = '★'; stars[i].classList.add('pk-hit'); sfx.pop(); }
+        await wait(400);
+      }
+      msg.textContent = 'спасибо за 5 звёзд!! ⭐⭐⭐⭐⭐';
+      sfx.win();
+      await wait(1500);
+      done();
+    }));
+  });
+}
+
+// «Генерация идеальной открытки» → зависание → глитч → трещины → тишина
 async function finale(root) {
-  root.innerHTML = `<div class="pk-load"><p>Генерирую идеальную открытку…</p><div class="pk-bar"><i></i></div><p class="pk-pct">0%</p></div>`;
+  root.innerHTML = `${sparkles(8)}<div class="pk-load"><p>генерирую идеальную открытку…</p><div class="pk-bar"><i></i></div><p class="pk-pct">0%</p></div>`;
   const bar = $('.pk-bar i', root), pct = $('.pk-pct', root);
   const set = (v) => { bar.style.width = v + '%'; pct.textContent = Math.round(v) + '%'; };
-  for (let v = 0; v <= 99; v += rand(2, 9)) { set(Math.min(99, v)); await wait(rand(60, 180)); }
-  set(99); await wait(1200);
-  pct.textContent = '99% (осталось 3 часа)'; await wait(1300);
+  for (let v = 0; v <= 99; v += rand(3, 10)) { set(Math.min(99, v)); await wait(rand(60, 170)); }
+  set(99); await wait(1100);
+  pct.textContent = '99% · осталось 3 часа'; await wait(1300);
   set(12); pct.textContent = '12% 🙃'; sfx.bad(); await wait(900);
   for (let v = 12; v <= 100; v += 11) { set(Math.min(100, v)); await wait(70); }
   set(100);
@@ -420,10 +530,11 @@ async function finale(root) {
   await wait(1100);
   root.classList.remove('pk-glitch');
   root.innerHTML = `<svg class="pk-crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M50 46 L38 0 M50 46 L100 30 M50 46 L86 100 M50 46 L0 64 M50 46 L58 0 M50 46 L18 100 M50 46 L100 74 M50 46 L0 20"/></svg>
-    <div class="pk-joke"><p class="pk-joke-big">Шутка 😄</p><p class="pk-joke-small">а теперь — настоящий подарок</p></div>`;
+      <path d="M50 46 L38 0 M50 46 L100 30 M50 46 L86 100 M50 46 L0 64 M50 46 L58 0 M50 46 L18 100 M50 46 L100 74 M50 46 L0 20"/></svg>`;
   tone(1200, 0.4, 'triangle', 0.05, 0, -900);
-  await wait(2800);
+  await wait(900);
+  root.classList.add('pk-dark');
+  await wait(1500);
 }
 
 export function runPrank({ onDone }) {
@@ -431,12 +542,17 @@ export function runPrank({ onDone }) {
   root.id = 'prank';
   document.body.appendChild(root);
   (async () => {
-    await sceneCover(root);
-    await sceneFeed(root);
-    await sceneBow(root);
-    await sceneCaptcha(root);
-    await sceneCake(root);
-    await sceneGenerator(root);
+    const choice = await sceneIntro(root);
+    if (choice === 'play') {
+      await sceneCover(root);
+      await sceneFeed(root);
+      await sceneBow(root);
+      await sceneCaptcha(root);
+      await sceneCake(root);
+      await sceneGenerator(root);
+      markDone();
+      await finale(root);
+    }
     root.classList.add('pk-leave');
     onDone?.();
     setTimeout(() => root.remove(), 1600);
