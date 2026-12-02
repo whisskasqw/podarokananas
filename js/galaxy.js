@@ -5,7 +5,22 @@ import { createSky } from './sky.js';
 import { createHeartField } from './hearts.js';
 
 export const GALAXY = { radius: 120, arms: 4, spin: 0.055 };
-export const armAngle = (arm, r) => (arm * Math.PI * 2) / GALAXY.arms + r * GALAXY.spin;
+// Как у Млечного Пути: перемычка в центре, от её концов — два больших рукава разной длины и закрутки,
+// между ними — два слабых второстепенных
+export const BAR = { angle: 0.6, half: 20 };
+const ARMS = [
+  { spin: 0.05, rmin: 18, rmax: 1.0, w: 1.0, b: 1.0 },
+  { spin: 0.058, rmin: 18, rmax: 0.8, w: 0.85, b: 0.95 },
+  { spin: 0.054, rmin: 34, rmax: 0.92, w: 0.26, b: 0.6 },
+  { spin: 0.054, rmin: 34, rmax: 0.72, w: 0.2, b: 0.55 },
+];
+ARMS.forEach((A, i) => {
+  // большие рукава начинаются ровно на концах перемычки
+  A.off = i < 2 ? BAR.angle + i * Math.PI - A.rmin * A.spin : BAR.angle + Math.PI / 2 + (i - 2) * Math.PI + 0.35 - A.rmin * A.spin;
+});
+export const armAngle = (arm, r) => ARMS[arm % ARMS.length].off + r * ARMS[arm % ARMS.length].spin;
+const ARM_W = ARMS.reduce((s, A) => s + A.w, 0);
+function pickArm(r) { let x = r() * ARM_W; for (let i = 0; i < ARMS.length; i++) { x -= ARMS[i].w; if (x <= 0) return i; } return 0; }
 // Угловая скорость: центр вращается чуть быстрее краёв — рукава медленно «текут»
 export const omega = (r) => 0.008 + 0.12 / (r + 20);
 const OMEGA_GLSL = 'float omega(float r){ return 0.008 + 0.12 / (r + 20.0); }';
@@ -140,32 +155,37 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   const px = Math.min(devicePixelRatio, 2);
   orbitMat.uniforms.uPx.value = heartMat.uniforms.uPx.value = 1.45 * px;
 
-  // ── Рукава и диск ──
-  const N = mobile ? 150000 : 320000;
+  const gauss = () => (r() + r() + r() + r() - 2) / 2;
+  const toPolar = (o, x, y, z) => o.p.set(Math.hypot(x, z), Math.atan2(z, x), y);
+  const k = mobile ? 0.5 : 1;
+  const barXZ = (along, side) => [along * Math.cos(BAR.angle) - side * Math.sin(BAR.angle), along * Math.sin(BAR.angle) + side * Math.cos(BAR.angle)];
+
+  // ── Диск, рукава и перемычка ──
+  const N = mobile ? 160000 : 340000;
   scene.add(buildPoints(N, (i, o) => {
     const roll = r();
     let rad, a, y;
-    if (roll < 0.07) { // балдж
-      rad = Math.pow(r(), 1.6) * 16;
-      a = r() * Math.PI * 2;
-      y = (r() - 0.5) * 2 * (6 - rad * 0.33) * Math.pow(r(), 0.7);
-      gradAt(rad / R * 0.6, o.c).multiplyScalar(0.35 + r() * 0.3);
+    if (roll < 0.07) { // вытянутый вдоль перемычки балдж
+      const [x, z] = barXZ(gauss() * 24, gauss() * 6);
+      rad = Math.hypot(x, z); a = Math.atan2(z, x);
+      y = gauss() * (5 - Math.min(4, rad * 0.2));
+      gradAt(rad / R * 0.4, o.c).multiplyScalar(0.4 + r() * 0.35);
       o.s = 0.6 + r() * 0.9;
-    } else if (roll < 0.22) { // рассеянные звёзды диска между рукавами
-      rad = 6 + Math.pow(r(), 0.85) * R * 1.05;
+    } else if (roll < 0.38) { // однородный светящийся диск между рукавами
+      rad = Math.min(R * 1.15, -Math.log(1 - r() * 0.985) * R * 0.36) + 3;
       a = r() * Math.PI * 2;
-      y = (r() - 0.5) * 2 * Math.pow(r(), 3) * 5;
-      gradAt(rad / R, o.c).multiplyScalar(0.22 + r() * 0.25);
-      o.s = 0.5 + r() * 0.8;
+      y = gauss() * (2.4 - rad / R);
+      gradAt(Math.min(1, rad / R), o.c).multiplyScalar(0.26 + r() * 0.3);
+      o.s = 0.55 + r() * 0.9;
     } else { // рукава
-      rad = 4 + Math.pow(r(), 1.15) * R;
-      const arm = i % GALAXY.arms;
-      const spread = 1.2 + rad * 0.09;
-      const off = (r() - 0.5) * 2 * Math.pow(r(), 2.2) * spread;
+      const arm = pickArm(r), A = ARMS[arm];
+      rad = A.rmin + Math.pow(r(), 1.05) * (A.rmax * R - A.rmin);
+      const spread = 2.2 + rad * (arm < 2 ? 0.13 : 0.09);
+      const off = gauss() * spread * 1.15; // пушистая полоса, плотнее к оси рукава
       a = armAngle(arm, rad) + off / Math.max(rad, 6);
-      rad += (r() - 0.5) * 2 * Math.pow(r(), 2.5) * spread * 0.6;
+      rad += gauss() * spread * 0.8;
       y = (r() - 0.5) * 2 * Math.pow(r(), 3) * (3.2 - rad / R * 1.8);
-      gradAt(Math.min(1, rad / R), o.c).multiplyScalar(0.45 + r() * 0.45);
+      gradAt(Math.min(1, rad / R), o.c).multiplyScalar((0.45 + r() * 0.45) * A.b);
       o.s = 0.55 + Math.pow(r(), 2) * 1.4;
     }
     const sp = r();
@@ -175,38 +195,36 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   }, orbitMat));
 
   // Туманность
-  scene.add(buildPoints(mobile ? 900 : 1800, (i, o) => {
-    const rad = 8 + Math.pow(r(), 0.9) * R;
-    const a = armAngle(i % GALAXY.arms, rad) + (r() - 0.5) * 0.35;
+  scene.add(buildPoints(mobile ? 1300 : 2600, (i, o) => {
+    if (i % 2) { // мягкая однородная дымка по всему диску
+      const rad = Math.min(R * 1.1, -Math.log(1 - r() * 0.98) * R * 0.4) + 4;
+      o.p.set(rad, r() * Math.PI * 2, (r() - 0.5) * 3);
+      gradAt(Math.min(1, rad / R + 0.05), o.c).multiplyScalar(0.04 + r() * 0.03);
+      o.s = 24 + r() * 34;
+      return;
+    }
+    const arm = pickArm(r), A = ARMS[arm];
+    const rad = A.rmin + Math.pow(r(), 0.9) * (A.rmax * R - A.rmin);
+    const a = armAngle(arm, rad) + (r() - 0.5) * 0.35;
     o.p.set(rad, a, (r() - 0.5) * 3);
     gradAt(Math.min(1, rad / R + 0.1), o.c).multiplyScalar(0.03 + r() * 0.025);
     o.s = 18 + r() * 30;
   }, dMat));
 
   // ── Разнообразие: узоры и объекты внутри и вокруг галактики ──
-  const gauss = () => (r() + r() + r() + r() - 2) / 2;
-  const toPolar = (o, x, y, z) => o.p.set(Math.hypot(x, z), Math.atan2(z, x), y);
-  const k = mobile ? 0.5 : 1;
-
-  // Перемычка (бар) и резонансное кольцо вокруг центра
-  scene.add(buildPoints(Math.floor(9000 * k), (i, o) => {
-    if (i % 3) {
-      const a = r() * Math.PI * 2, rad = 24 + gauss() * 1.6;
-      toPolar(o, Math.cos(a) * rad, gauss() * 0.5, Math.sin(a) * rad);
-      o.c.set(r() < 0.6 ? '#ffb4a4' : '#ffd2c0').multiplyScalar(0.4 + r() * 0.4);
-    } else {
-      const along = gauss() * 15, x = along, z = gauss() * 2.2;
-      const rot = 0.6;
-      toPolar(o, x * Math.cos(rot) - z * Math.sin(rot), gauss() * 0.9, x * Math.sin(rot) + z * Math.cos(rot));
-      o.c.set('#ffe2c6').multiplyScalar(0.35 + r() * 0.35);
-    }
-    o.s = 0.6 + r() * 1;
+  // Яркая перемычка (бар), от концов которой выходят большие рукава
+  scene.add(buildPoints(Math.floor(14000 * k), (i, o) => {
+    const t = (r() * 2 - 1), along = t * BAR.half * (0.6 + 0.4 * r());
+    const [x, z] = barXZ(along, gauss() * (4.2 - Math.abs(t) * 2.2));
+    toPolar(o, x, gauss() * (1.6 - Math.abs(t) * 0.8), z);
+    o.c.set(r() < 0.55 ? '#ffe6cf' : '#ffc8b0').multiplyScalar(0.6 + r() * 0.5);
+    o.s = 0.6 + r() * 1.1;
   }, orbitMat));
 
   // Звёздные скопления — яркие узлы вдоль рукавов
   const KN = 46;
   const knots = Array.from({ length: KN }, (_, i) => {
-    const rad = 16 + r() * (R - 18), a = armAngle(i % GALAXY.arms, rad) + gauss() * 0.06;
+    const arm = i % 2, rad = 20 + r() * (ARMS[arm].rmax * R - 22), a = armAngle(arm, rad) + gauss() * 0.06;
     return { x: Math.cos(a) * rad, z: Math.sin(a) * rad, size: 1.2 + r() * 2.6, hue: r(), rad };
   });
   scene.add(buildPoints(Math.floor(KN * 320 * k), (i, o) => {
@@ -291,7 +309,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     map: glowTexture([[0, 'rgba(255,236,226,.75)'], [0.15, 'rgba(255,140,130,.35)'], [0.45, 'rgba(220,40,70,.1)'], [1, 'rgba(140,10,40,0)']]),
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   }));
-  coreGlow.scale.set(58, 58, 1);
+  coreGlow.scale.set(40, 40, 1);
   scene.add(coreGlow);
 
   // ── Красное свечение вокруг галактики: плоский ореол по диску и мягкая дымка ──

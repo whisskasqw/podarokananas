@@ -148,7 +148,7 @@ export function createHeartField({ scene, mobile, radius, rand, omega }) {
         rad, a0: rand() * Math.PI * 2,
         y: (rand() - 0.5) * 2 * (1.5 + 7 * Math.pow(rand(), 2)) * (1 - rad / (radius * 1.7)),
         k: 0.8 + rand() * 0.5, ph: rand() * 6, spin: (rand() - 0.5) * 0.8,
-        s: 1.6 + Math.pow(rand(), 2) * 3.2, beat: rand() < 0.35,
+        s: 0.45 + Math.pow(rand(), 3.2) * 4.35, beat: rand() < 0.35,
       });
       // приглушённые цвета — сердечки разной яркости
       mesh.setColorAt(i, TINTS[Math.floor(rand() * TINTS.length)].clone().multiplyScalar(0.75 + rand() * 0.55));
