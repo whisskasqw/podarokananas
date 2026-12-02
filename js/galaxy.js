@@ -102,7 +102,7 @@ function buildPoints(n, fill, mat) {
 }
 
 const GRAD = [
-  [0.0, '#fff2dc'], [0.12, '#ffd0c4'], [0.3, '#ff8fb8'], [0.55, '#e2459c'], [0.78, '#a35cff'], [1.0, '#6d7dff'],
+  [0.0, '#fff1e2'], [0.1, '#ffc6ae'], [0.26, '#ff7468'], [0.5, '#ff2846'], [0.75, '#d0103e'], [1.0, '#8a0a3e'],
 ].map(([k, c]) => [k, new THREE.Color(c)]);
 function gradAt(t, out) {
   for (let i = 1; i < GRAD.length; i++) {
@@ -110,7 +110,7 @@ function gradAt(t, out) {
   }
   return out.copy(GRAD[GRAD.length - 1][1]);
 }
-const STAR_TINTS = ['#ffffff', '#c6d6ff', '#ffe2b0', '#ffc2dc', '#e3ccff'].map((c) => new THREE.Color(c));
+const STAR_TINTS = ['#ffffff', '#ffd6cc', '#ffe2b0', '#ffb0b8', '#ff8a8a'].map((c) => new THREE.Color(c));
 
 export function createGalaxy({ scene, renderer, mobile, words }) {
   const r = rng(7);
@@ -161,7 +161,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     const rad = 8 + Math.pow(r(), 0.9) * R;
     const a = armAngle(i % GALAXY.arms, rad) + (r() - 0.5) * 0.35;
     o.p.set(rad, a, (r() - 0.5) * 3);
-    gradAt(Math.min(1, rad / R + 0.1), o.c).multiplyScalar(0.022 + r() * 0.02);
+    gradAt(Math.min(1, rad / R + 0.1), o.c).multiplyScalar(0.03 + r() * 0.025);
     o.s = 18 + r() * 30;
   }, dMat));
 
@@ -169,15 +169,32 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   scene.add(buildPoints(mobile ? 5000 : 10000, (i, o) => {
     const rad = 3 + Math.pow(r(), 1.8) * 7;
     o.p.set(rad, r() * Math.PI * 2, (r() - 0.5) * 0.4);
-    o.c.set(r() < 0.5 ? '#ffe7d6' : '#ffb0cc').multiplyScalar(0.55 + r() * 0.4);
+    o.c.set(r() < 0.5 ? '#ffe9d8' : '#ff9a8c').multiplyScalar(0.6 + r() * 0.45);
     o.s = 0.6 + r() * 1;
   }, orbitMat));
   const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture([[0, 'rgba(255,236,225,.95)'], [0.12, 'rgba(255,160,200,.45)'], [0.45, 'rgba(200,60,150,.1)'], [1, 'rgba(120,30,120,0)']]),
+    map: glowTexture([[0, 'rgba(255,240,228,1)'], [0.1, 'rgba(255,150,130,.6)'], [0.4, 'rgba(230,40,70,.16)'], [1, 'rgba(140,10,40,0)']]),
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   }));
-  coreGlow.scale.set(34, 34, 1);
+  coreGlow.scale.set(46, 46, 1);
   scene.add(coreGlow);
+
+  // ── Красное свечение вокруг галактики: плоский ореол по диску и мягкая дымка ──
+  const haloTex = glowTexture([[0, 'rgba(255,90,90,.55)'], [0.25, 'rgba(235,30,70,.28)'], [0.6, 'rgba(160,10,50,.09)'], [1, 'rgba(90,0,40,0)']], 256);
+  const discHalo = new THREE.Mesh(
+    new THREE.PlaneGeometry(R * 2.9, R * 2.9),
+    new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.55 }),
+  );
+  discHalo.rotation.x = -Math.PI / 2;
+  scene.add(discHalo);
+  const haze = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.22 }));
+  haze.scale.set(R * 3.6, R * 3.6, 1);
+  scene.add(haze);
+  const hazeFar = (camera) => { // дымку видно издалека, а изнутри диска она не заливает экран
+    const d = camera.position.length();
+    haze.material.opacity = 0.22 * Math.min(1, Math.max(0, (d - 260) / 400));
+    discHalo.material.opacity = 0.55 * Math.min(1, Math.max(0, (Math.abs(camera.position.y) - 4) / 50));
+  };
 
   // ── Большое объёмное сердце над ядром ──
   const heart = new THREE.Group();
@@ -185,7 +202,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   scene.add(heart);
   const HS = 17;
   const inHeart = (x, y, z) => { const a = x * x + 2.25 * z * z + y * y - 1; return a * a * a - x * x * y * y * y - 0.1125 * z * z * y * y * y; };
-  const deep = new THREE.Color('#9e1f5a'), hot = new THREE.Color('#ff5c9a'), soft = new THREE.Color('#ffc2d8');
+  const deep = new THREE.Color('#a0102e'), hot = new THREE.Color('#ff3a4e'), soft = new THREE.Color('#ffc0b8');
   heart.add(buildPoints(mobile ? 14000 : 26000, (i, o) => {
     const shell = r() < 0.78;
     // луч из центра сердца до его поверхности (бисекция) — точки ровно лежат на контуре
@@ -211,7 +228,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     const ring = buildPoints(mobile ? 900 : 1600, (i, o) => {
       const a = r() * Math.PI * 2, rr = HS * (1.55 + (r() - 0.5) * 0.12);
       o.p.set(Math.cos(a) * rr, (r() - 0.5) * 0.5, Math.sin(a) * rr);
-      o.c.set(r() < 0.7 ? '#ffb3cf' : '#ffffff').multiplyScalar(0.35 + r() * 0.4);
+      o.c.set(r() < 0.7 ? '#ff9a9a' : '#ffffff').multiplyScalar(0.35 + r() * 0.4);
       o.s = 0.6 + r() * 0.9;
     }, heartMat);
     ring.rotation.set(tilt, rot, 0);
@@ -225,7 +242,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   // Струйка света от сердца к ядру
   const streamN = 1400, stPos = new Float32Array(streamN * 3), stPh = new Float32Array(streamN);
   for (let i = 0; i < streamN; i++) stPh[i] = r();
-  const stream = buildPoints(streamN, (i, o) => { o.c.set('#ffb8d2').multiplyScalar(0.4 + r() * 0.4); o.s = 0.6 + r() * 1; }, heartMat);
+  const stream = buildPoints(streamN, (i, o) => { o.c.set('#ffaaa0').multiplyScalar(0.4 + r() * 0.4); o.s = 0.6 + r() * 1; }, heartMat);
   stream.geometry.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
   scene.add(stream);
 
@@ -252,10 +269,10 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   const heartsN = mobile ? 110 : 180;
   const hGeo = new THREE.ExtrudeGeometry(heartShape(0.5), { depth: 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 4, curveSegments: 24 });
   hGeo.center();
-  const hMat = new THREE.MeshStandardMaterial({ color: '#ff6f9c', emissive: '#ff2f72', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2 });
+  const hMat = new THREE.MeshStandardMaterial({ color: '#ff5a6e', emissive: '#ff1f40', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2 });
   const hearts = new THREE.InstancedMesh(hGeo, hMat, heartsN);
   const hData = [];
-  const tints = ['#ff6f9c', '#ff3d7f', '#ffb3cc', '#c792ff', '#fff0f5'].map((x) => new THREE.Color(x));
+  const tints = ['#ff5a6e', '#ff2440', '#ffb0b0', '#ff7aa0', '#fff0f0'].map((x) => new THREE.Color(x));
   for (let i = 0; i < heartsN; i++) {
     const rad = 10 + Math.pow(r(), 0.8) * (R - 10);
     hData.push({ rad, a0: r() * Math.PI * 2, y: (r() - 0.5) * 9 * (1 - rad / (R * 1.6)), k: 0.8 + r() * 0.5, spin: 0.2 + r() * 0.8, ph: r() * 6, s: 0.4 + r() * 0.6 });
@@ -263,8 +280,8 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   }
   hearts.frustumCulled = false;
   scene.add(hearts);
-  scene.add(new THREE.AmbientLight('#ffd6e5', 0.7));
-  const centerLight = new THREE.PointLight('#ffb6d2', 3000, 0, 2);
+  scene.add(new THREE.AmbientLight('#ffd0d0', 0.7));
+  const centerLight = new THREE.PointLight('#ff9e9e', 3000, 0, 2);
   centerLight.position.y = 8;
   scene.add(centerLight);
 
@@ -272,6 +289,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
 
   function update(dt, t, camera) {
     sky.update(dt, t, camera);
+    hazeFar(camera);
     orbitMat.uniforms.uTime.value = heartMat.uniforms.uTime.value = dMat.uniforms.uTime.value = t;
 
     const beat = 1 + 0.06 * Math.pow(Math.max(0, Math.sin(t * 2.4)), 14) + 0.035 * Math.pow(Math.max(0, Math.sin(t * 2.4 - 0.55)), 14);
@@ -328,9 +346,9 @@ function wordTexture(text) {
   g.font = font;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = 'rgba(255,90,150,.9)';
+  g.shadowColor = 'rgba(255,60,80,.9)';
   g.shadowBlur = 16;
-  g.fillStyle = '#ffd2e2';
+  g.fillStyle = '#ffccc8';
   g.fillText(text, w / 2, h / 2);
   g.shadowBlur = 0;
   g.fillStyle = '#fff6f9';

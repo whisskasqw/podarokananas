@@ -20,12 +20,12 @@ export function createPhotos({ scene, items }) {
     // хронология: первые фото у ядра, свежие ближе к краю
     const rad = 10 + t * (GALAXY.radius - 14) + (r() - 0.5) * 5;
     const a = armAngle(i % GALAXY.arms, rad) + (r() - 0.5) * 0.18;
-    const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.35, toneMapped: false, color: 0xeeeeee });
+    const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.35, toneMapped: false, color: 0xe4e4e4 }); // чуть ниже порога свечения — фото остаются чёткими
     const s = new THREE.Sprite(mat);
     const y = (r() - 0.5) * 2.4;
     s.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
     s.visible = false;
-    s.userData = { i, rad, a0: a, y, ph: r() * 6, base: BASE * (0.85 + r() * 0.3), aspect: it.aspect || 1, boost: 1, hover: 0, d: 999, hi: null, thumb: null, loading: false };
+    s.userData = { i, rad, a0: a, y, ph: r() * 6, base: BASE * (0.85 + r() * 0.3), aspect: it.aspect || 1, boost: 1, hover: 0, d: 999, hi: null, thumb: null, loading: false, pin: false };
     setScale(s);
     group.add(s);
     return s;
@@ -51,8 +51,7 @@ export function createPhotos({ scene, items }) {
         const s = sprites[i];
         s.userData.thumb = tex;
         s.userData.aspect = items[i].aspect = c.width / c.height;
-        s.material.map = tex;
-        s.material.needsUpdate = true;
+        if (!s.userData.hi) { s.material.map = tex; s.material.needsUpdate = true; }
         s.visible = true;
         setScale(s);
       } catch (e) { console.warn('Не загрузилось превью', i, e); }
@@ -66,7 +65,7 @@ export function createPhotos({ scene, items }) {
     u.loading = true;
     try {
       const src = await items[u.i].hi();
-      if (u.d > HI_FAR) return;
+      if (u.d > HI_FAR && !u.pin) return;
       const tex = new THREE.CanvasTexture(framePhoto(src, HI));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
@@ -104,7 +103,7 @@ export function createPhotos({ scene, items }) {
     let hiCount = 0;
     for (const s of sprites) {
       const u = s.userData;
-      if (u.hi && u.d > HI_FAR) {
+      if (u.hi && u.d > HI_FAR && !u.pin) {
         u.hi.dispose();
         u.hi = null;
         s.material.map = u.thumb;
@@ -144,7 +143,14 @@ export function createPhotos({ scene, items }) {
     };
   }
 
+  // Закреплённое фото держит чёткую версию, даже пока камера далеко (для пролёта)
+  function pin(i, on) {
+    const s = sprites[i], u = s.userData;
+    u.pin = on;
+    if (on && !u.hi && !u.loading) loadHi(s);
+  }
+
   function worldPos(i) { return sprites[i].getWorldPosition(new THREE.Vector3()); }
 
-  return { update, pick, hover, screenRect, worldPos, sprites };
+  return { update, pick, hover, screenRect, worldPos, pin, sprites };
 }
