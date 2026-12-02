@@ -175,7 +175,7 @@ const STAR_TINTS = ['#ffffff', '#fff3e6', '#ffe0c4', '#ffd0c8', '#ffc4cc', '#ffe
 export function createGalaxy({ scene, renderer, mobile, words }) {
   const r = rng(7);
   const R = GALAXY.radius;
-  const sky = createSky(scene, { radius: 2200, stars: mobile ? 7000 : 11000, comets: 4, cometSize: 0.38, cometSpeed: 0.35, gap: [2.5, 8] }); // кометы маленькие и далёкие
+  const sky = createSky(scene, { radius: 2200, stars: mobile ? 7000 : 11000, comets: 4, cometSize: 0.38, cometSpeed: 0.35, cometBright: 0.35, gap: [2.5, 8] }); // кометы маленькие и далёкие
   const orbitMat = starMaterial(true);
   const heartMat = starMaterial(false);
   const dMat = fogMaterial();

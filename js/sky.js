@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng } from './util.js';
 
-export function createSky(scene, { radius = 1800, stars = 7000, comets = 5, cometSize = 1, cometSpeed = 1, gap = [1.5, 6.5], drift = 0 } = {}) {
+export function createSky(scene, { radius = 1800, stars = 7000, comets = 5, cometSize = 1, cometSpeed = 1, cometBright = 1, gap = [1.5, 6.5], drift = 0 } = {}) {
   const r = rng(77);
   const px = Math.min(devicePixelRatio, 2);
 
@@ -70,7 +70,7 @@ export function createSky(scene, { radius = 1800, stars = 7000, comets = 5, come
         float d = length(gl_PointCoord - 0.5) * 2.0;
         if (d > 1.0) discard;
         vec3 c = mix(vec3(1.0, 0.55, 0.8), vec3(1.0, 0.97, 1.0), vA);
-        gl_FragColor = vec4(c * (exp(-d * d * 7.0) + exp(-d * 2.5) * 0.35) * vA * 1.4, 1.0);
+        gl_FragColor = vec4(c * (exp(-d * d * 7.0) + exp(-d * 2.5) * 0.35) * vA * ${(1.4 * cometBright).toFixed(3)}, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   });

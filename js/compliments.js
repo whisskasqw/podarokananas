@@ -98,14 +98,14 @@ const TINTS = ['#ffe4e8', '#ffc2cc', '#ff9aaa', '#ffd9c8', '#ffffff', '#ffb0bd',
 
 export function createCompliments({ scene, phrases, mobile, radius, rand, armAngle, arms, omega, OMEGA_GLSL }) {
   const { textures, entries } = buildAtlases(phrases);
-  const count = Math.max(phrases.length, mobile ? 450 : 750);
+  const count = Math.max(phrases.length, mobile ? 1000 : 1700);
   const buckets = textures.map(() => []);
   for (let i = 0; i < count; i++) {
     const pi = i < phrases.length ? i : Math.floor(rand() * phrases.length); // каждая фраза — хотя бы один раз
     const e = entries[pi];
     // в основном мелкие, реже средние, совсем редко крупные
-    const h = 0.8 + Math.pow(rand(), 3.4) * 3.6;
-    const big = h > 2.2;
+    const h = 0.42 + Math.pow(rand(), 3.6) * 2.4;
+    const big = h > 1.6;
     const rad = big ? 30 + rand() * (radius - 20) : 12 + Math.pow(rand(), 0.85) * (radius + 4);
     // большая часть — вдоль рукавов, остальные рассыпаны по диску
     const a = rand() < 0.65 ? armAngle(i % arms, rad) + (rand() - 0.5) * 0.3 : rand() * Math.PI * 2;
