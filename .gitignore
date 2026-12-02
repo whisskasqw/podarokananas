@@ -1,2 +1,7 @@
 photos/originals/
+photos/thumb/
+photos/medium/
+photos/full/
+photos/captions.json
+private/
 .DS_Store
