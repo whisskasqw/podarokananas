@@ -105,7 +105,9 @@
 .pk-feed-img { width: 100%; }
 .pk-bubble { display: inline-block; margin-bottom: 4px; padding: 4px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 14px 14px 14px 4px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .pk-bubble.pk-pop { animation: pk-pop .3s cubic-bezier(.3, 1.6, .5, 1); }
-.pk-food { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; pointer-events: none; will-change: transform; }
+.pk-food { position: absolute; left: 0; top: 0; width: 54px; height: 54px; margin: -27px 0 0 -27px; pointer-events: none; will-change: transform;
+  /* белая «стикерная» обводка — еду легко разглядеть на фоне */
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(2px 3px 0 rgba(255, 92, 147, .35)); }
 .pk-food svg { width: 100%; height: 100%; display: block; }
 .pk-food.pk-swap svg { animation: pk-pop .3s; }
 
@@ -152,7 +154,7 @@
 .pk-cake { position: relative; width: min(70vw, 260px); margin: 20px auto 0; }
 .pk-candles { display: flex; justify-content: space-around; align-items: flex-end; height: 96px; padding: 0 14px; }
 .pk-candle { position: relative; width: 14px; height: var(--h); padding: 0; border: 2px solid var(--ink); border-radius: 4px; background: repeating-linear-gradient(-45deg, #fff 0 5px, var(--pink) 5px 10px); transform: rotate(var(--r)); cursor: pointer; }
-.pk-candle::before { content: ""; position: absolute; left: -14px; right: -14px; top: -56px; bottom: 0; }
+.pk-candle::before { content: ""; position: absolute; left: -8px; right: -8px; top: -56px; bottom: 0; }
 .pk-candle i { position: absolute; left: 50%; top: -27px; width: 14px; height: 22px; margin-left: -7px; border: 2px solid var(--ink); border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(circle at 50% 72%, #fff 0 22%, #ffe066 45%, #ffa35c 80%); transform-origin: 50% 100%; animation: pk-flame .5s ease-in-out infinite alternate; }
 .pk-candle.out i { background: none; border-color: transparent; animation: none; }
 .pk-candle.out i::after { content: ""; position: absolute; left: 2px; top: -6px; width: 6px; height: 14px; border-left: 2px dashed #9a8790; border-radius: 50%; animation: pk-floatup 1s forwards; }
@@ -171,6 +173,25 @@
 .pk-compl figcaption { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 12px; color: #8a5068; }
 .pk-compl figcaption svg { width: 16px; height: 16px; }
 .pk-gen-cat { width: min(38vw, 150px); }
+
+/* капча: раунды и раздача карточек */
+.pk-cap-head { position: relative; }
+.pk-cap-round { position: absolute; right: 12px; top: 10px; font: 800 12px Nunito, sans-serif; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; padding: 1px 8px; }
+.pk-cap-foot { align-items: center; justify-content: space-between; }
+.pk-cap-hint { font-size: 12px; color: #8a5068; padding-left: 4px; }
+.pk-cap.pk-cap-ok { box-shadow: 5px 6px 0 #9ad67a; }
+.pk-captcha.pk-deal .pk-cell { animation: pk-deal .4s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: var(--d); }
+@keyframes pk-deal { from { opacity: 0; scale: .5; rotate: -12deg; } }
+
+/* свечи: раунды и таймер */
+.pk-cake-rounds { display: flex; justify-content: center; gap: 6px; }
+.pk-cake-rounds i { width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.pk-cake-rounds i.done { background: var(--pink); }
+.pk-cake-rounds i.now { background: var(--hot); scale: 1.25; }
+.pk-timer { width: min(70vw, 260px); margin: 8px auto 0; }
+.pk-timer .pk-bar i { transition: none; background: repeating-linear-gradient(-45deg, #ffb13d 0 6px, #ffd34d 6px 12px); }
+.pk-candle.pk-relit i { animation: pk-relit .4s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pk-relit { from { scale: 2; } }
 
 /* финал */
 .pk-load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 0 16px; text-align: center; }
