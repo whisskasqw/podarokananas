@@ -121,12 +121,13 @@ body.viewing #hud, body.viewing #tools, body.viewing #hint { opacity: 0; transit
 .v-backdrop { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(60, 14, 48, .6), rgba(8, 2, 10, .88)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .v-card {
   position: relative; margin: 0; padding: 14px 14px 0; border-radius: 6px; background: var(--paper);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 60px rgba(255, 110, 170, .18);
-  will-change: transform, opacity; touch-action: pan-y;
+  transform-origin: 0 0; will-change: transform, clip-path, opacity; touch-action: pan-y;
 }
-.v-frame { overflow: hidden; border-radius: 3px; background: #e9d6d3; }
-.v-img { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter .6s ease; user-select: none; -webkit-user-drag: none; }
-.v-img.soft { filter: blur(10px) saturate(1.1); }
+.v-frame { position: relative; overflow: hidden; border-radius: 3px; background: #e9d6d3; }
+.v-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s ease; }
+.v-full.on { opacity: 1; }
+.v-img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.v-img.soft { filter: blur(4px); }
 .v-caption { width: 0; min-width: 100%; padding: 12px 6px 14px; color: var(--paper-ink); }
 .v-cap { margin: 0; font: 700 clamp(24px, 3.4vw, 30px)/1.1 Caveat, cursive; }
 .v-meta { margin: 6px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #8a5a70; }

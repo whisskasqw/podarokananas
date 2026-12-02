@@ -53,7 +53,7 @@ export function createPhotos({ scene, items }) {
         s.userData.aspect = items[i].aspect = c.width / c.height;
         s.material.map = tex;
         s.material.needsUpdate = true;
-        s.visible = true;
+        s.visible = !s.userData.hidden;
         setScale(s);
       } catch (e) { console.warn('Не загрузилось превью', i, e); }
       if (i % 12 === 0) await new Promise((res) => setTimeout(res, 0));
@@ -66,6 +66,7 @@ export function createPhotos({ scene, items }) {
     u.loading = true;
     try {
       const src = await items[u.i].hi();
+      items[u.i].hiSrc = src;
       if (u.d > HI_FAR) return;
       const tex = new THREE.CanvasTexture(framePhoto(src, HI));
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -86,9 +87,15 @@ export function createPhotos({ scene, items }) {
     for (const s of sprites) {
       const u = s.userData;
       // фото плывут вместе с рукавами и чуть покачиваются
-      const a = u.a0 + t * omega(u.rad);
-      s.position.set(Math.cos(a) * u.rad, u.y + Math.sin(t * 0.5 + u.ph) * 0.25, Math.sin(a) * u.rad);
-      s.material.rotation = Math.sin(t * 0.3 + u.ph) * 0.06;
+      // пока фото открыто, оно ждёт на своём месте, чтобы карточка вернулась точно туда же
+      if (u.hidden) u.frozenT ??= t;
+      else if (u.frozenT != null) { u.pause = (u.pause || 0) + (t - u.frozenT); u.frozenT = null; }
+      const lt = (u.hidden ? u.frozenT : t) - (u.pause || 0);
+      const a = u.a0 + lt * omega(u.rad);
+      s.position.set(Math.cos(a) * u.rad, u.y + Math.sin(lt * 0.5 + u.ph) * 0.25, Math.sin(a) * u.rad);
+      // открытое фото стоит ровно, после закрытия покачивание плавно возвращается
+      u.wob = u.hidden ? 0 : Math.min(1, (u.wob ?? 1) + dt * 0.8);
+      s.material.rotation = Math.sin(lt * 0.3 + u.ph) * 0.06 * u.wob;
       wp.copy(s.position).applyMatrix4(group.matrixWorld);
       u.d = wp.distanceTo(cam);
       // чем ближе — тем крупнее карточка
@@ -146,11 +153,18 @@ export function createPhotos({ scene, items }) {
 
   function worldPos(i) { return sprites[i].getWorldPosition(new THREE.Vector3()); }
 
+  // прячем фото в галактике, пока его копия открыта на экране
+  function setHidden(i, v) {
+    const sp = sprites[i];
+    sp.userData.hidden = v;
+    sp.visible = !v && !!sp.userData.thumb;
+  }
+
   function nearest() {
     let m = Infinity;
     for (const s of sprites) if (s.userData.d < m) m = s.userData.d;
     return m;
   }
 
-  return { update, pick, hover, screenRect, worldPos, sprites, nearest };
+  return { update, pick, hover, screenRect, worldPos, sprites, nearest, setHidden };
 }
