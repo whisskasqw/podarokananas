@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createIntro } from './intro.js';
+import { createFly } from './fly.js';
 import content from './content.js';
 import { createLock } from './lock.js';
 import { createGalaxy } from './galaxy.js';
@@ -33,12 +33,6 @@ const TARGET = new THREE.Vector3(0, 10, 0);
 const CAM_END = innerWidth < innerHeight ? new THREE.Vector3(0, 190, 340) : new THREE.Vector3(0, 95, 215);
 gCam.position.set(0, 900, 1500);
 
-const controls = new OrbitControls(gCam, canvas);
-Object.assign(controls, {
-  enabled: false, enableDamping: true, dampingFactor: 0.06, rotateSpeed: 0.5, zoomSpeed: 1.25,
-  minDistance: 1.2, maxDistance: 900, zoomToCursor: true, screenSpacePanning: false, maxPolarAngle: Math.PI * 0.94,
-});
-controls.target.copy(TARGET);
 
 const galaxy = createGalaxy({ scene: gScene, renderer, mobile: isMobile, words: content.words });
 galaxy.resize(renderer.domElement.height);
@@ -56,11 +50,15 @@ bloom.setSize = (w, h) => bloomSetSize(Math.round(w * bloomScale), Math.round(h 
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
+// скорость полёта зависит от того, что рядом: у фото медленно, в пустоте быстро
+const controls = createFly(gCam, canvas, {
+  speedAt: (p) => THREE.MathUtils.clamp(Math.min(photos.nearest() * 1.1, p.length() * 0.45 + 2), 1.2, 260),
+});
 const viewer = createViewer({
   items,
   getRect: (i) => photos.screenRect(i, gCam),
-  onOpen: () => document.body.classList.add('viewing'),
-  onClose: () => document.body.classList.remove('viewing'),
+  onOpen: () => { document.body.classList.add('viewing'); controls.enabled = false; },
+  onClose: () => { document.body.classList.remove('viewing'); if (fly < 0) controls.enabled = true; },
 });
 
 // ── Музыка ──
@@ -97,6 +95,7 @@ function enterGalaxy() {
     introOn = true;
     intro.start(clock.elapsedTime);
     lock?.dispose();
+    $('#skipBtn').hidden = true;
     $('#flash').classList.remove('on');
   }, 650);
 }
@@ -109,6 +108,8 @@ if (params.has('open')) {
     onUnlockStart: () => startMusic(),
     onUnlock: () => enterGalaxy(),
   });
+  $('#skipBtn').hidden = false;
+  $('#skipBtn').addEventListener('click', () => { $('#skipBtn').hidden = true; lock.skip(); });
 }
 $('#loading').classList.add('gone');
 
@@ -128,9 +129,10 @@ canvas.addEventListener('pointermove', (e) => { if (mode === 'galaxy' && e.point
 
 $('#homeBtn').addEventListener('click', () => {
   flyFrom = gCam.position.clone();
-  targetFrom = controls.target.clone();
+  targetFrom = gCam.position.clone().add(gCam.getWorldDirection(new THREE.Vector3()).multiplyScalar(60));
+  controls.enabled = false;
   fly = 0;
-  flyDur = 2.4;
+  flyDur = 2.6;
 });
 
 // ── Цикл ──
@@ -144,23 +146,20 @@ function loop() {
     if (introOn) {
       if (intro.update(dt, t)) {
         introOn = false;
-        controls.target.copy(TARGET);
         controls.enabled = true;
-        controls.update();
         $('#tools').hidden = false;
       }
     } else if (fly >= 0) {
       fly = Math.min(1, fly + Math.min(rawDt, 0.25) / flyDur);
       const k = easeInOut(fly);
       gCam.position.lerpVectors(flyFrom, CAM_END, k);
-      controls.target.lerpVectors(targetFrom, TARGET, k);
-      gCam.lookAt(controls.target);
+      gCam.lookAt(new THREE.Vector3().lerpVectors(targetFrom, TARGET, k));
       if (fly >= 1) { fly = -1; controls.enabled = true; }
-    } else controls.update();
+    } else controls.update(dt);
     if (hoverQueued && !viewer.isOpen()) {
       const i = photos.pick(hoverQueued.clientX, hoverQueued.clientY, gCam);
       photos.hover(i);
-      canvas.style.cursor = i >= 0 ? 'pointer' : 'grab';
+      canvas.style.cursor = i >= 0 ? 'pointer' : 'crosshair';
       hoverQueued = null;
     }
     galaxy.update(dt, t, gCam);

@@ -152,5 +152,11 @@ export function createPhotos({ scene, items }) {
 
   function worldPos(i) { return sprites[i].getWorldPosition(new THREE.Vector3()); }
 
-  return { update, pick, hover, screenRect, worldPos, pin, sprites };
+  function nearest() {
+    let m = Infinity;
+    for (const s of sprites) if (s.userData.d < m) m = s.userData.d;
+    return m;
+  }
+
+  return { update, pick, hover, screenRect, worldPos, pin, sprites, nearest };
 }

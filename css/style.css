@@ -149,3 +149,14 @@ body.viewing #hud, body.viewing #tools, body.viewing #hint { opacity: 0; transit
 @media (prefers-reduced-motion: reduce) {
   .pulse { animation: none; }
 }
+
+.skip {
+  position: fixed; z-index: 6; cursor: pointer;
+  top: calc(env(safe-area-inset-top, 0px) + 16px); right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 40px; padding: 8px 18px; border-radius: 999px;
+  border: 1px solid rgba(255, 210, 225, .25); background: rgba(30, 8, 26, .5); color: rgba(255, 236, 243, .8);
+  font: 500 14px/1 Manrope, system-ui, sans-serif; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: background .2s ease, color .2s ease;
+}
+.skip:hover { background: rgba(90, 28, 70, .7); color: #fff; }
+.skip:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
