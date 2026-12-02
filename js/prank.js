@@ -217,7 +217,7 @@ function sceneFeed(root) {
     const meterFill = $('.pk-meter .pk-bar i', stage), meterB = $('.pk-meter b', stage);
     const petBar = $('.pk-pet', stage), petFill = $('.pk-pet .pk-bar i', stage);
     let goal = 9, fed = 0, trolled = false, phase = 'catch', moodT = 0;
-    let catX = stage.clientWidth / 2, targetX = catX, raf = 0, last = performance.now(), spawnT = 0.4, pet = 0, petHearts = 0, lastP = null;
+    let catX = stage.clientWidth / 2, targetX = catX, raf = 0, last = performance.now(), spawnT = 0.4, pet = 0, petHearts = 0, lastP = null, petInside = false, petMoveT = 0;
     const foods = [];
     const mood = (type, t = 0.6) => { feel(img, type); moodT = t; };
     const say = (t) => { bubble.textContent = t; bubble.classList.remove('pk-pop'); void bubble.offsetWidth; bubble.classList.add('pk-pop'); };
@@ -227,10 +227,13 @@ function sceneFeed(root) {
       const r = stage.getBoundingClientRect();
       if (phase === 'catch') targetX = Math.max(44, Math.min(r.width - 44, e.clientX - r.left));
       else if (phase === 'pet') {
-        const c = img.getBoundingClientRect();
-        if (e.clientX > c.left && e.clientX < c.right && e.clientY > c.top && e.clientY < c.bottom) {
+        // зона побольше самого кота, чтобы курсор не приходилось целить пиксель в пиксель
+        const c = img.getBoundingClientRect(), pad = 24;
+        petInside = e.clientX > c.left - pad && e.clientX < c.right + pad && e.clientY > c.top - pad && e.clientY < c.bottom + pad;
+        if (petInside) {
+          petMoveT = performance.now();
           const d = lastP ? Math.hypot(e.clientX - lastP.x, e.clientY - lastP.y) : 0;
-          pet = Math.min(1, pet + Math.min(d, 60) / 1600 + 0.003);
+          pet = Math.min(1, pet + Math.min(d, 60) / 1600 + 0.004);
           if (pet * 14 > petHearts) { petHearts++; floatHeart(stage, e.clientX - r.left, e.clientY - r.top - 20); sfx.purr(); }
           if (pet > 0.15 && Math.random() < 0.04) feel(img, 'love');
         }
@@ -296,6 +299,10 @@ function sceneFeed(root) {
         }
       }
       if (phase === 'pet') {
+        // пока курсор (или палец) водит по коту — мурчание копится и со временем, даже при медленном движении
+        const rubbing = petInside && now - petMoveT < 200;
+        if (rubbing) pet = Math.min(1, pet + dt * 0.3);
+        img.classList.toggle('pk-petting', rubbing);
         petFill.style.width = (pet * 100) + '%';
         if (pet >= 1) {
           phase = 'end';
@@ -314,9 +321,11 @@ function sceneFeed(root) {
       targetX = stage.clientWidth / 2;
       feel(img, 'beg');
       say('а теперь погладь');
-      $('.pk-hint', root).textContent = 'гладь котика пальцем, пока не замурчит';
+      $('.pk-hint', root).textContent = 'води курсором или пальцем по котику, пока не замурчит';
       $('.pk-meter', stage).hidden = true;
       petBar.hidden = false;
+      cat.classList.add('pk-big');       // котик крупнее — удобнее гладить
+      stage.style.cursor = 'grab';
       sfx.win();
     }
     raf = requestAnimationFrame(tick);

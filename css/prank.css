@@ -108,6 +108,10 @@
 .pk-feedcat.pk-jump { animation: pk-jump .45s cubic-bezier(.3, -1, .6, 2) 2; }
 @keyframes pk-jump { 50% { translate: 0 -64px; rotate: 16deg; } }
 .pk-feed-img { width: 100%; }
+.pk-feedcat { transition: width .45s cubic-bezier(.3, 1.4, .5, 1); }
+.pk-feedcat.pk-big { width: clamp(150px, 40vw, 250px); }
+.pk-feed-img.pk-petting { animation: pk-purr .22s ease-in-out infinite alternate; }
+@keyframes pk-purr { from { rotate: -2deg; scale: 1 1; } to { rotate: 2deg; scale: 1.04 .97; } }
 .pk-bubble { display: inline-block; margin-bottom: 4px; padding: 4px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 14px 14px 14px 4px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .pk-bubble.pk-pop { animation: pk-pop .3s cubic-bezier(.3, 1.6, .5, 1); }
 .pk-food { position: absolute; left: 0; top: 0; width: 54px; height: 54px; margin: -27px 0 0 -27px; pointer-events: none; will-change: transform;
