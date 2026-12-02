@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { rng, glowTexture } from './util.js';
 import { createSky } from './sky.js';
 import { createHeartField } from './hearts.js';
+import { createCompliments } from './compliments.js';
 
 export const GALAXY = { radius: 120, arms: 4, spin: 0.055 };
 // Как у Млечного Пути: перемычка в центре, от её концов — два больших рукава разной длины и закрутки,
@@ -355,7 +356,6 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     const nearK = Math.min(1, Math.max(0, (2600 - d) / 1200)); // ореолы видны на любом обычном расстоянии
     discHalo.material.opacity = 0.42 * nearK * dim * Math.max(0.4, Math.min(1, Math.abs(camera.position.y) / 40));
     coreGlow.material.opacity = 0.85 * nearK * vis * dim;
-    for (const m of wordMeshes) m.material.opacity = 0.85 * vis;
   };
 
   // ── Большое объёмное сердце над ядром ──
@@ -395,24 +395,8 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   stream.geometry.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
   scene.add(stream);
 
-  // ── Маленькие пожелания на диске ──
-  const wordMeshes = [];
-  const texCache = new Map();
-  const wordCount = mobile ? 120 : 200;
-  for (let i = 0; i < wordCount; i++) {
-    const text = words[i % words.length];
-    if (!texCache.has(text)) texCache.set(text, wordTexture(text));
-    const { tex, aspect } = texCache.get(text);
-    const rad = 14 + r() * (R - 16);
-    const h = 0.9 + r() * 0.62;
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(h * aspect, h),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.85 }),
-    );
-    m.userData = { rad, a0: armAngle(i % GALAXY.arms, rad) + (r() - 0.5) * 0.25, y: 0.3 + r() * 0.6 };
-    scene.add(m);
-    wordMeshes.push(m);
-  }
+  // ── Галактика из комплиментов: каллиграфические надписи разных размеров ──
+  const compliments = createCompliments({ scene, phrases: words, mobile, radius: R, rand: r, armAngle, arms: GALAXY.arms, omega, OMEGA_GLSL });
 
   // ── Сердечки: 10 разных светящихся вариантов из линий и точек ──
   const heartField = createHeartField({ scene, mobile, radius: R, rand: r, omega });
@@ -448,11 +432,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     }
     stream.geometry.attributes.position.needsUpdate = true;
 
-    for (const m of wordMeshes) {
-      const u = m.userData, a = u.a0 + t * omega(u.rad);
-      m.position.set(Math.cos(a) * u.rad, u.y, Math.sin(a) * u.rad);
-      m.rotation.set(-Math.PI / 2, Math.PI / 2 - a, 0, 'YXZ');
-    }
+    compliments.update(t, vis, dim);
 
     heartField.update(t, camera, vis);
   }
@@ -467,29 +447,4 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   }
 
   return { update, resize, setFocus, heartY: HEART_Y };
-}
-
-function wordTexture(text) {
-  const fs = 80;
-  const c = document.createElement('canvas');
-  const g = c.getContext('2d');
-  const font = `italic 600 ${fs}px "Cormorant Garamond", Georgia, serif`;
-  g.font = font;
-  const w = Math.ceil(g.measureText(text).width + fs * 1.4);
-  const h = Math.ceil(fs * 1.9);
-  c.width = w; c.height = h;
-  g.font = font;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  // только мягкий ореол того же цвета, что и буквы, — без обводки
-  g.fillStyle = '#ffe9ec';
-  [[34, 'rgba(255,70,90,.55)'], [16, 'rgba(255,120,130,.7)'], [5, 'rgba(255,215,220,.9)']].forEach(([blur, col]) => {
-    g.shadowColor = col;
-    g.shadowBlur = blur;
-    g.fillText(text, w / 2, h / 2);
-  });
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return { tex, aspect: w / h };
 }

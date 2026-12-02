@@ -64,6 +64,8 @@ export function fontsReady() {
     document.fonts.load('italic 600 64px "Cormorant Garamond"'),
     document.fonts.load('600 40px "Caveat"'),
     document.fonts.load('500 16px "Manrope"'),
+    document.fonts.load('400 46px "Great Vibes"', 'Люблю'),
+    document.fonts.load('400 46px "Marck Script"', 'Люблю'),
   ]).catch(() => {});
   return Promise.race([wait, new Promise((r) => setTimeout(r, 2500))]);
 }
