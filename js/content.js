@@ -6,7 +6,7 @@ import photos from './photos-data.js';
 export default {
   lock: {
     // Отпечаток пароля (дата в виде ДДММГГГГ). Получить свой: открой tools/hash.html
-    hash: '152d8ef19a3af5',
+    hash: '181dbacebe299a',
   },
 
   // Слова, из которых сложены рукава галактики
