@@ -2,12 +2,11 @@
 // Анимация считается покадрово: при закрытии карточка «догоняет» фото, даже если галактика провернулась.
 import { formatDate } from './util.js';
 
-const HEART_SVG = '<svg viewBox="0 0 32 29"><path d="M16 29 2.7 15.4A8.4 8.4 0 0 1 16 4.6a8.4 8.4 0 0 1 13.3 10.8Z"/></svg>';
-const easeOut = (t) => 1 - Math.pow(1 - t, 4);            // быстрый старт, мягкая посадка
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);            // быстрый старт, мягкая посадка без «подвисания» в конце
 const easeInOut = (t) => (t < 0.5 ? 8 * t ** 4 : 1 - Math.pow(-2 * t + 2, 4) / 2);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SLOW = /slowmo/.test(location.search) ? 14 : 1;
-const OPEN_MS = reduced ? 1 : 520 * SLOW, CLOSE_MS = reduced ? 1 : 460 * SLOW;
+const OPEN_MS = reduced ? 1 : 360 * SLOW, CLOSE_MS = reduced ? 1 : 320 * SLOW; // быстро, но плавно
 const BORDER = 0.045, RADIUS = 0.05;                       // как у рамки-полароида на спрайте (framePhoto)
 
 export function createViewer({ items, getRect, onOpen, onClose, setHidden }) {
@@ -124,7 +123,6 @@ export function createViewer({ items, getRect, onOpen, onClose, setHidden }) {
     run(OPEN_MS, easeOut, 0, 1, () => g, () => {
       busy = false;
       card.style.clipPath = 'none';
-      setTimeout(burst, 60);
     });
   }
 
@@ -148,7 +146,7 @@ export function createViewer({ items, getRect, onOpen, onClose, setHidden }) {
     const ni = (idx + dir + items.length) % items.length;
     busy = true;
     const out = card.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * 40}px)`, opacity: 0 }],
-      { duration: 160, easing: 'cubic-bezier(.4,0,1,1)' });
+      { duration: 130, easing: 'cubic-bezier(.4,0,1,1)' });
     out.finished.then(() => {
       setHidden?.(idx, false);
       idx = ni;
@@ -156,30 +154,8 @@ export function createViewer({ items, getRect, onOpen, onClose, setHidden }) {
       fill(ni);
       onOpen?.(ni);
       card.animate([{ transform: `translateX(${dir * 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
-        { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' }).finished.then(() => { busy = false; });
+        { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' }).finished.then(() => { busy = false; });
     });
-  }
-
-  function burst() {
-    if (reduced) return;
-    const f = frame.getBoundingClientRect();
-    for (let k = 0; k < 10; k++) {
-      const h = document.createElement('span');
-      h.className = 'v-heart';
-      h.innerHTML = HEART_SVG;
-      const side = Math.random() < 0.5;
-      const x = f.left + f.width * (side ? Math.random() * 0.15 : 0.85 + Math.random() * 0.15);
-      const y = f.top + f.height * (0.35 + Math.random() * 0.6);
-      const size = 10 + Math.random() * 14;
-      h.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
-      root.appendChild(h);
-      const dx = (side ? -1 : 1) * (20 + Math.random() * 70), dy = -(90 + Math.random() * 160);
-      h.animate([
-        { transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 },
-        { transform: `translate(calc(-50% + ${dx * 0.3}px), calc(-50% + ${dy * 0.3}px)) scale(1)`, opacity: 0.9, offset: 0.25 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.8)`, opacity: 0 },
-      ], { duration: 1400 + Math.random() * 700, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.then(() => h.remove());
-    }
   }
 
   root.querySelector('.v-close').addEventListener('click', close);
