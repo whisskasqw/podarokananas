@@ -30,9 +30,15 @@ function starMaterial(orbit) {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float near = clamp(pow(140.0 / -mv.z, 0.72), 0.45, 7.0);
-        float tw = 0.78 + 0.22 * sin(uTime * (0.8 + aSeed * 2.2) + aSeed * 60.0);
-        gl_PointSize = max(1.0, aScale * uPx * near);
-        vColor = aColor * tw * clamp(near * 1.4, 0.55, 1.6);
+        // мерцание: у звёздочек-искр сильнее, у пыли едва заметное
+        float sp = 0.8 + aSeed * 2.2;
+        float tw = aType > 0.5
+          ? 0.45 + 0.75 * pow(0.5 + 0.5 * sin(uTime * sp + aSeed * 60.0), 2.0)
+          : 0.8 + 0.2 * sin(uTime * sp + aSeed * 60.0);
+        // «дыхание»: мягкая волна яркости медленно расходится от центра
+        float breath = 0.9 + 0.1 * sin(uTime * 0.7 - length(p.xz) * 0.05);
+        gl_PointSize = max(1.0, aScale * uPx * near * (aType > 0.5 ? 0.85 + tw * 0.3 : 1.0));
+        vColor = aColor * tw * breath * clamp(near * 1.4, 0.55, 1.6);
         vType = aType;
       }`,
     fragmentShader: /* glsl */ `
@@ -43,8 +49,15 @@ function starMaterial(orbit) {
         if (d > 1.0) discard;
         float a = exp(-d * d * 14.0) + exp(-d * 4.5) * 0.22;
         if (vType > 0.5) {
+          // четыре луча
           vec2 q = abs(uv) * 2.0;
-          a += (exp(-q.x * 28.0) * (1.0 - q.y) + exp(-q.y * 28.0) * (1.0 - q.x)) * 0.75;
+          a = exp(-d * d * 22.0) * 1.2 + exp(-d * 6.0) * 0.12;
+          a += (exp(-q.x * 30.0) * pow(1.0 - q.y, 1.5) + exp(-q.y * 30.0) * pow(1.0 - q.x, 1.5)) * 0.9;
+          if (vType > 1.5) {
+            // ещё четыре тонких диагональных луча — восьмиконечная звёздочка
+            vec2 w = abs(vec2(uv.x + uv.y, uv.x - uv.y)) * 1.414;
+            a += (exp(-w.x * 40.0) * pow(max(0.0, 1.0 - w.y), 2.0) + exp(-w.y * 40.0) * pow(max(0.0, 1.0 - w.x), 2.0)) * 0.45;
+          }
         }
         gl_FragColor = vec4(vColor * a, 1.0);
       }`,
@@ -102,7 +115,7 @@ function buildPoints(n, fill, mat) {
 }
 
 const GRAD = [
-  [0.0, '#fff2dc'], [0.12, '#ffd0c4'], [0.3, '#ff8fb8'], [0.55, '#e2459c'], [0.78, '#a35cff'], [1.0, '#6d7dff'],
+  [0.0, '#fff1e2'], [0.1, '#ffc6ae'], [0.26, '#ff7468'], [0.5, '#ff2846'], [0.75, '#d0103e'], [1.0, '#8a0a3e'],
 ].map(([k, c]) => [k, new THREE.Color(c)]);
 function gradAt(t, out) {
   for (let i = 1; i < GRAD.length; i++) {
@@ -110,12 +123,12 @@ function gradAt(t, out) {
   }
   return out.copy(GRAD[GRAD.length - 1][1]);
 }
-const STAR_TINTS = ['#ffffff', '#c6d6ff', '#ffe2b0', '#ffc2dc', '#e3ccff'].map((c) => new THREE.Color(c));
+const STAR_TINTS = ['#ffffff', '#fff3d6', '#ffd9a0', '#cfe0ff', '#ffc4cc', '#ffe8f0'].map((c) => new THREE.Color(c));
 
 export function createGalaxy({ scene, renderer, mobile, words }) {
   const r = rng(7);
   const R = GALAXY.radius;
-  const sky = createSky(scene, { radius: 2200, stars: mobile ? 6000 : 10000, comets: 6 });
+  const sky = createSky(scene, { radius: 2200, stars: mobile ? 7000 : 11000, comets: 4, cometSize: 0.38, cometSpeed: 0.35, gap: [2.5, 8] }); // кометы маленькие и далёкие
   const orbitMat = starMaterial(true);
   const heartMat = starMaterial(false);
   const dMat = dustMaterial();
@@ -151,7 +164,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
       o.s = 0.55 + Math.pow(r(), 2) * 1.4;
     }
     const sp = r();
-    if (sp < 0.025) { o.c.copy(STAR_TINTS[Math.floor(r() * STAR_TINTS.length)]).multiplyScalar(0.8 + r() * 0.4); o.s = 2.4 + r() * 3; o.t = 1; }
+    if (sp < 0.03) { o.c.copy(STAR_TINTS[Math.floor(r() * STAR_TINTS.length)]).multiplyScalar(0.8 + r() * 0.4); o.s = 2.6 + r() * 3.4; o.t = r() < 0.3 ? 2 : 1; }
     else if (sp < 0.12) { o.c.lerp(STAR_TINTS[Math.floor(r() * STAR_TINTS.length)], 0.6); o.s *= 1.25; }
     o.p.set(rad, a, y);
   }, orbitMat));
@@ -161,7 +174,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     const rad = 8 + Math.pow(r(), 0.9) * R;
     const a = armAngle(i % GALAXY.arms, rad) + (r() - 0.5) * 0.35;
     o.p.set(rad, a, (r() - 0.5) * 3);
-    gradAt(Math.min(1, rad / R + 0.1), o.c).multiplyScalar(0.022 + r() * 0.02);
+    gradAt(Math.min(1, rad / R + 0.1), o.c).multiplyScalar(0.03 + r() * 0.025);
     o.s = 18 + r() * 30;
   }, dMat));
 
@@ -231,25 +244,9 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     o.s = 0.6 + r() * 1;
   }, orbitMat));
 
-  // Звёздные потоки — тонкие наклонные дуги вокруг галактики
-  const streams = new THREE.Group();
-  scene.add(streams);
-  [[0.6, 0.3, 165, '#c9b6ff'], [-0.45, 2.1, 190, '#ffb4d6']].forEach(([tilt, yaw, rad, col]) => {
-    const pts = buildPoints(Math.floor(5000 * k), (i, o) => {
-      const a = r() * Math.PI * 1.4, rr = rad + gauss() * 3;
-      o.p.set(Math.cos(a) * rr, gauss() * 1.6, Math.sin(a) * rr);
-      o.c.set(col).multiplyScalar(0.2 + r() * 0.35);
-      o.s = 0.6 + r() * 1;
-    }, heartMat);
-    pts.rotation.set(tilt, yaw, tilt * 0.4);
-    streams.add(pts);
-  });
-
-  // Спутниковые галактики вдалеке
+  // Далёкое эллиптическое скопление
   const sats = [];
   [
-    { pos: [-300, 70, -240], size: 26, arms: 2, tilt: [0.9, 0.3], cols: ['#fff1e0', '#8fb4ff', '#5d6bff'] },
-    { pos: [340, -50, 160], size: 20, arms: 3, tilt: [-0.6, 1.2], cols: ['#fff4e4', '#ff9fcb', '#b56bff'] },
     { pos: [60, 120, -420], size: 18, arms: 0, tilt: [0.3, 0.2], cols: ['#fff2d4', '#ffd6a0', '#ff9f80'] },
   ].forEach((g) => {
     const cols = g.cols.map((c) => new THREE.Color(c));
@@ -277,19 +274,56 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     sats.push(pts);
   });
 
+  // Хаотичный рой звёзд в самой сердцевине: объёмный, разноцветный, с искрами
+  const coreTints = ['#ffffff', '#fff1d6', '#ffd49a', '#ffb3a0', '#d6e2ff', '#ffc8d8'].map((c) => new THREE.Color(c));
+  scene.add(buildPoints(mobile ? 7000 : 14000, (i, o) => {
+    const d = Math.pow(r(), 1.7) * 15, a = r() * Math.PI * 2, b = Math.acos(2 * r() - 1);
+    o.p.set(Math.max(0.3, Math.sin(b) * d), a, Math.cos(b) * d * 0.55);
+    o.c.copy(coreTints[Math.floor(r() * coreTints.length)]).multiplyScalar(0.4 + r() * 0.5);
+    o.s = 0.6 + Math.pow(r(), 3) * 2;
+    if (r() < 0.04) { o.s = 2.4 + r() * 3; o.t = r() < 0.4 ? 2 : 1; o.c.multiplyScalar(1.5); }
+  }, orbitMat));
+
+  // Звёздочки-искры по всему диску: разных цветов, размеров и форм
+  scene.add(buildPoints(mobile ? 1800 : 3200, (i, o) => {
+    const rad = 6 + Math.pow(r(), 0.9) * R * 1.05;
+    const a = r() < 0.7 ? armAngle(i % GALAXY.arms, rad) + gauss() * 0.25 : r() * Math.PI * 2;
+    o.p.set(rad, a, gauss() * 2.2);
+    o.c.copy(STAR_TINTS[Math.floor(r() * STAR_TINTS.length)]).multiplyScalar(0.7 + r() * 0.6);
+    o.s = 2 + Math.pow(r(), 2) * 5;
+    o.t = r() < 0.35 ? 2 : 1;
+  }, orbitMat));
+
   // Ядро: плотное кольцо света
   scene.add(buildPoints(mobile ? 5000 : 10000, (i, o) => {
     const rad = 3 + Math.pow(r(), 1.8) * 7;
     o.p.set(rad, r() * Math.PI * 2, (r() - 0.5) * 0.4);
-    o.c.set(r() < 0.5 ? '#ffe7d6' : '#ffb0cc').multiplyScalar(0.55 + r() * 0.4);
+    o.c.set(r() < 0.5 ? '#ffe9d8' : '#ff9a8c').multiplyScalar(0.6 + r() * 0.45);
     o.s = 0.6 + r() * 1;
   }, orbitMat));
   const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture([[0, 'rgba(255,236,225,.95)'], [0.12, 'rgba(255,160,200,.45)'], [0.45, 'rgba(200,60,150,.1)'], [1, 'rgba(120,30,120,0)']]),
+    map: glowTexture([[0, 'rgba(255,236,226,.75)'], [0.15, 'rgba(255,140,130,.35)'], [0.45, 'rgba(220,40,70,.1)'], [1, 'rgba(140,10,40,0)']]),
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   }));
-  coreGlow.scale.set(34, 34, 1);
+  coreGlow.scale.set(58, 58, 1);
   scene.add(coreGlow);
+
+  // ── Красное свечение вокруг галактики: плоский ореол по диску и мягкая дымка ──
+  const haloTex = glowTexture([[0, 'rgba(255,90,90,.55)'], [0.25, 'rgba(235,30,70,.28)'], [0.6, 'rgba(160,10,50,.09)'], [1, 'rgba(90,0,40,0)']], 256);
+  const discHalo = new THREE.Mesh(
+    new THREE.PlaneGeometry(R * 2.9, R * 2.9),
+    new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.55 }),
+  );
+  discHalo.rotation.x = -Math.PI / 2;
+  scene.add(discHalo);
+  const haze = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.22 }));
+  haze.scale.set(R * 3.6, R * 3.6, 1);
+  scene.add(haze);
+  const hazeFar = (camera) => { // дымку видно издалека, а изнутри диска она не заливает экран
+    const d = camera.position.length();
+    haze.material.opacity = 0.22 * Math.min(1, Math.max(0, (d - 260) / 400));
+    discHalo.material.opacity = 0.55 * Math.min(1, Math.max(0, (Math.abs(camera.position.y) - 4) / 50));
+  };
 
   // ── Большое объёмное сердце над ядром ──
   const heart = new THREE.Group();
@@ -297,7 +331,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   scene.add(heart);
   const HS = 17;
   const inHeart = (x, y, z) => { const a = x * x + 2.25 * z * z + y * y - 1; return a * a * a - x * x * y * y * y - 0.1125 * z * z * y * y * y; };
-  const deep = new THREE.Color('#9e1f5a'), hot = new THREE.Color('#ff5c9a'), soft = new THREE.Color('#ffc2d8');
+  const deep = new THREE.Color('#a0102e'), hot = new THREE.Color('#ff3a4e'), soft = new THREE.Color('#ffc0b8');
   heart.add(buildPoints(mobile ? 14000 : 26000, (i, o) => {
     const shell = r() < 0.78;
     // луч из центра сердца до его поверхности (бисекция) — точки ровно лежат на контуре
@@ -316,19 +350,6 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     o.s = shell ? 1.0 + r() * 1.3 : 0.6 + r() * 0.7;
     if (r() < 0.03) { o.c.setRGB(1, 0.9, 0.95); o.s = 2.5 + r() * 2.5; o.t = 1; }
   }, heartMat));
-  // кольца искр вокруг сердца
-  const rings = new THREE.Group();
-  heart.add(rings);
-  [[0.35, 0.2], [-0.5, 1.1]].forEach(([tilt, rot]) => {
-    const ring = buildPoints(mobile ? 900 : 1600, (i, o) => {
-      const a = r() * Math.PI * 2, rr = HS * (1.55 + (r() - 0.5) * 0.12);
-      o.p.set(Math.cos(a) * rr, (r() - 0.5) * 0.5, Math.sin(a) * rr);
-      o.c.set(r() < 0.7 ? '#ffb3cf' : '#ffffff').multiplyScalar(0.35 + r() * 0.4);
-      o.s = 0.6 + r() * 0.9;
-    }, heartMat);
-    ring.rotation.set(tilt, rot, 0);
-    rings.add(ring);
-  });
   const heartGlow = new THREE.Sprite(coreGlow.material.clone());
   heartGlow.material.opacity = 0.28;
   heartGlow.scale.set(60, 60, 1);
@@ -337,7 +358,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   // Струйка света от сердца к ядру
   const streamN = 1400, stPos = new Float32Array(streamN * 3), stPh = new Float32Array(streamN);
   for (let i = 0; i < streamN; i++) stPh[i] = r();
-  const stream = buildPoints(streamN, (i, o) => { o.c.set('#ffb8d2').multiplyScalar(0.4 + r() * 0.4); o.s = 0.6 + r() * 1; }, heartMat);
+  const stream = buildPoints(streamN, (i, o) => { o.c.set('#ffaaa0').multiplyScalar(0.4 + r() * 0.4); o.s = 0.6 + r() * 1; }, heartMat);
   stream.geometry.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
   scene.add(stream);
 
@@ -350,7 +371,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     if (!texCache.has(text)) texCache.set(text, wordTexture(text));
     const { tex, aspect } = texCache.get(text);
     const rad = 14 + r() * (R - 16);
-    const h = 0.7 + r() * 0.5;
+    const h = 0.9 + r() * 0.62;
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(h * aspect, h),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.85 }),
@@ -364,10 +385,10 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   const heartsN = mobile ? 110 : 180;
   const hGeo = new THREE.ExtrudeGeometry(heartShape(0.5), { depth: 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 4, curveSegments: 24 });
   hGeo.center();
-  const hMat = new THREE.MeshStandardMaterial({ color: '#ff6f9c', emissive: '#ff2f72', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2 });
+  const hMat = new THREE.MeshStandardMaterial({ color: '#ff5a6e', emissive: '#ff1f40', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2 });
   const hearts = new THREE.InstancedMesh(hGeo, hMat, heartsN);
   const hData = [];
-  const tints = ['#ff6f9c', '#ff3d7f', '#ffb3cc', '#c792ff', '#fff0f5'].map((x) => new THREE.Color(x));
+  const tints = ['#ff5a6e', '#ff2440', '#ffb0b0', '#ff7aa0', '#fff0f0'].map((x) => new THREE.Color(x));
   for (let i = 0; i < heartsN; i++) {
     const rad = 10 + Math.pow(r(), 0.8) * (R - 10);
     hData.push({ rad, a0: r() * Math.PI * 2, y: (r() - 0.5) * 9 * (1 - rad / (R * 1.6)), k: 0.8 + r() * 0.5, spin: 0.2 + r() * 0.8, ph: r() * 6, s: 0.4 + r() * 0.6 });
@@ -375,8 +396,8 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
   }
   hearts.frustumCulled = false;
   scene.add(hearts);
-  scene.add(new THREE.AmbientLight('#ffd6e5', 0.7));
-  const centerLight = new THREE.PointLight('#ffb6d2', 3000, 0, 2);
+  scene.add(new THREE.AmbientLight('#ffd0d0', 0.7));
+  const centerLight = new THREE.PointLight('#ff9e9e', 3000, 0, 2);
   centerLight.position.y = 8;
   scene.add(centerLight);
 
@@ -384,6 +405,7 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
 
   function update(dt, t, camera) {
     sky.update(dt, t, camera);
+    hazeFar(camera);
     orbitMat.uniforms.uTime.value = heartMat.uniforms.uTime.value = dMat.uniforms.uTime.value = t;
 
     const beat = 1 + 0.06 * Math.pow(Math.max(0, Math.sin(t * 2.4)), 14) + 0.035 * Math.pow(Math.max(0, Math.sin(t * 2.4 - 0.55)), 14);
@@ -392,8 +414,6 @@ export function createGalaxy({ scene, renderer, mobile, words }) {
     heart.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(t * 0.35) * 0.32;
     const hd = Math.hypot(camera.position.x, camera.position.z);
     heart.rotation.x = -Math.atan2(camera.position.y - HEART_Y, hd) * 0.75;
-    rings.rotation.y = t * 0.2;
-    streams.rotation.y = t * 0.004;
     sats.forEach((g, i) => { g.rotateY(dt * (0.02 + i * 0.01)); });
     heartGlow.material.opacity = 0.22 + (beat - 1) * 2;
 
@@ -436,19 +456,19 @@ function wordTexture(text) {
   const g = c.getContext('2d');
   const font = `italic 600 ${fs}px "Cormorant Garamond", Georgia, serif`;
   g.font = font;
-  const w = Math.ceil(g.measureText(text).width + fs * 0.8);
-  const h = Math.ceil(fs * 1.5);
+  const w = Math.ceil(g.measureText(text).width + fs * 1.4);
+  const h = Math.ceil(fs * 1.9);
   c.width = w; c.height = h;
   g.font = font;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = 'rgba(255,90,150,.9)';
-  g.shadowBlur = 16;
-  g.fillStyle = '#ffd2e2';
-  g.fillText(text, w / 2, h / 2);
-  g.shadowBlur = 0;
-  g.fillStyle = '#fff6f9';
-  g.fillText(text, w / 2, h / 2);
+  // только мягкий ореол того же цвета, что и буквы, — без обводки
+  g.fillStyle = '#ffe9ec';
+  [[34, 'rgba(255,70,90,.55)'], [16, 'rgba(255,120,130,.7)'], [5, 'rgba(255,215,220,.9)']].forEach(([blur, col]) => {
+    g.shadowColor = col;
+    g.shadowBlur = blur;
+    g.fillText(text, w / 2, h / 2);
+  });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;

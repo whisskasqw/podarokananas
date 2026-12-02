@@ -70,8 +70,13 @@ body {
 .lock-help { margin: 0; max-width: 34ch; color: var(--muted); font-size: 13px; opacity: .8; }
 .lock-hint { margin: 0; font-size: 13px; color: var(--lilac); }
 
-#flash { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: radial-gradient(circle, #fff 0%, #ffd1e2 40%, #ff9ac0 100%); transition: opacity .6s ease; }
-#flash.on { opacity: 1; }
+/* Переход от замка к космосу: мягкий тёплый свет затягивает экран и медленно расходится в звёзды */
+#flash { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 50%, #fff4f0 0%, #ffc2c0 22%, #e0405a 55%, #3a0612 100%);
+  transition: opacity 2.4s cubic-bezier(.4, 0, .2, 1); }
+#flash.on { opacity: 1; transition: opacity 1.2s cubic-bezier(.5, 0, .5, 1); }
+#scene { transition: transform 1.3s cubic-bezier(.5, 0, .7, .2), filter 1.3s ease-in; }
+body.leaving #scene { transform: scale(1.35); filter: blur(6px) brightness(1.4); }
 
 #greeting {
   position: fixed; inset: 0; z-index: 6; pointer-events: none; display: grid; place-content: center; text-align: center;

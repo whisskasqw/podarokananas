@@ -33,7 +33,8 @@ export function createSky(scene, { radius = 1800, stars = 7000, comets = 5, come
         float sp = 0.6 + aSeed * 2.6;
         float tw = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(uTime * sp + aSeed * 90.0), 3.0);
         gl_PointSize = aSize * (0.75 + tw * 0.5) + 1.0;
-        vColor = aColor * (0.35 + tw);
+        float breath = 0.85 + 0.15 * sin(uTime * 0.45 + position.x * 0.003 + position.y * 0.002); // фон медленно «дышит»
+        vColor = aColor * (0.35 + tw) * breath;
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vColor;

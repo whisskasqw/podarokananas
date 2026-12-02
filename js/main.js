@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createIntro } from './intro.js';
 import { createFly } from './fly.js';
 import content from './content.js';
 import { createLock } from './lock.js';
@@ -26,14 +31,25 @@ gScene.background = new THREE.Color('#010003');
 const gCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 8000);
 const TARGET = new THREE.Vector3(0, 10, 0);
 const CAM_END = innerWidth < innerHeight ? new THREE.Vector3(0, 190, 340) : new THREE.Vector3(0, 95, 215);
-const CAM_START = new THREE.Vector3(0, 900, 1500);
-gCam.position.copy(CAM_START);
+gCam.position.set(0, 900, 1500);
 
 
 const galaxy = createGalaxy({ scene: gScene, renderer, mobile: isMobile, words: content.words });
 galaxy.resize(renderer.domElement.height);
 const items = content.photos.length ? makeRealItems(content.photos) : makeDemoItems(content.demo.count, content.demo.start);
 const photos = createPhotos({ scene: gScene, items });
+const intro = createIntro({ scene: gScene, camera: gCam, photos, camEnd: CAM_END, target: TARGET, mobile: isMobile });
+
+// Свечение: всё яркое (ядро, рукава, сердце) мягко светится
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(gScene, gCam));
+const bloomScale = isMobile ? 0.5 : 0.6;
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.9, 0.82);
+const bloomSetSize = bloom.setSize.bind(bloom);
+bloom.setSize = (w, h) => bloomSetSize(Math.round(w * bloomScale), Math.round(h * bloomScale)); // свечение в пониженном разрешении — дёшево и мягче
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
 // скорость полёта зависит от того, что рядом: у фото медленно, в пустоте быстро
 const controls = createFly(gCam, canvas, {
   speedAt: (p) => THREE.MathUtils.clamp(Math.min(photos.nearest() * 1.1, p.length() * 0.45 + 2), 1.2, 260),
@@ -70,19 +86,25 @@ $('#musicBtn').addEventListener('click', () => {
 });
 
 // ── Замок → галактика ──
-let mode = 'lock', lock = null, fly = -1;
-let flyFrom = CAM_START.clone(), targetFrom = TARGET.clone(), flyDur = 5.5;
+let mode = 'lock', lock = null, fly = -1, introOn = false;
+let flyFrom = new THREE.Vector3(), targetFrom = TARGET.clone(), flyDur = 2.4;
 
 function enterGalaxy() {
+  // замок «втягивает» в свет, затем свет расходится, и мы уже несёмся сквозь звёзды
+  document.body.classList.add('leaving');
   $('#flash').classList.add('on');
   setTimeout(() => {
     mode = 'galaxy';
-    fly = 0;
+    introOn = true;
+    intro.start(clock.elapsedTime);
     lock?.dispose();
     $('#skipBtn').hidden = true;
-    $('#flash').classList.remove('on');
-    setTimeout(() => { $('#tools').hidden = false; }, 4000);
-  }, 650);
+    canvas.style.transition = 'none';
+    document.body.classList.remove('leaving');
+    void canvas.offsetWidth;
+    canvas.style.transition = '';
+    requestAnimationFrame(() => $('#flash').classList.remove('on'));
+  }, 1300);
 }
 
 if (params.has('open')) {
@@ -102,7 +124,7 @@ $('#loading').classList.add('gone');
 let down = null, hoverQueued = null;
 canvas.addEventListener('pointerdown', (e) => { if (mode === 'galaxy') down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 canvas.addEventListener('pointerup', (e) => {
-  if (mode !== 'galaxy' || !down || fly >= 0) return;
+  if (mode !== 'galaxy' || !down || fly >= 0 || introOn) return;
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
   if (moved < 7 && performance.now() - down.t < 500) {
     const i = photos.pick(e.clientX, e.clientY, gCam);
@@ -128,7 +150,13 @@ function loop() {
     lock.update(dt, t);
     renderer.render(lock.scene, lock.camera);
   } else if (mode === 'galaxy') {
-    if (fly >= 0) {
+    if (introOn) {
+      if (intro.update(dt, t)) {
+        introOn = false;
+        controls.enabled = true;
+        $('#tools').hidden = false;
+      }
+    } else if (fly >= 0) {
       fly = Math.min(1, fly + Math.min(rawDt, 0.25) / flyDur);
       const k = easeInOut(fly);
       gCam.position.lerpVectors(flyFrom, CAM_END, k);
@@ -143,17 +171,18 @@ function loop() {
     }
     galaxy.update(dt, t, gCam);
     photos.update(dt, t, gCam);
-    renderer.render(gScene, gCam);
+    composer.render(rawDt);
   }
   requestAnimationFrame(loop);
 }
 loop();
-window.__galaxy = { photos, gCam, controls, viewer, lock };
+window.__galaxy = { photos, gCam, controls, viewer, lock, intro, bloom };
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   gCam.aspect = innerWidth / innerHeight;
   gCam.updateProjectionMatrix();
   galaxy.resize(renderer.domElement.height);
+  composer.setSize(innerWidth, innerHeight);
   lock?.resize();
 });

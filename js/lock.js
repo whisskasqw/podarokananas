@@ -11,7 +11,7 @@ const easeBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3)
 export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#030106');
-  const sky = createSky(scene, { radius: 900, stars: 3500, comets: 7, cometSize: 0.5, cometSpeed: 0.35, gap: [0.4, 3.5], drift: 0.006 });
+  const sky = createSky(scene, { radius: 900, stars: 3500, comets: 6, cometSize: 0.35, cometSpeed: 0.3, gap: [0.4, 3.5], drift: 0.006 });
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
