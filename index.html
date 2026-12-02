@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#12071a">
+<title>Наша галактика</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Галактика наших воспоминаний"></canvas>
+
+<div id="loading"><span class="pulse"></span><p>Собираю нашу галактику…</p></div>
+
+<section id="lockUI" class="lock-ui" hidden>
+  <div class="lock-top">
+    <h1 id="lockTitle"></h1>
+    <p id="lockPrompt"></p>
+  </div>
+  <div class="lock-bottom">
+    <button id="tryBtn" class="btn" type="button">Открыть</button>
+    <p class="lock-msg" id="lockMsg" aria-live="polite"></p>
+    <p class="lock-help">Крути колёсики пальцем или набирай цифры</p>
+    <p class="lock-hint" id="lockHint"></p>
+  </div>
+</section>
+
+<div id="flash"></div>
+
+<div id="greeting" hidden>
+  <h2 id="greetTitle"></h2>
+  <p id="greetText"></p>
+</div>
+
+<header id="hud" hidden>
+  <h1 id="hudTitle"></h1>
+  <p id="hudSub"></p>
+</header>
+<div id="tools" hidden>
+  <button id="homeBtn" class="round" type="button" title="Вернуться к центру" aria-label="Вернуться к центру">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" fill="none"/></svg>
+  </button>
+  <button id="musicBtn" class="round" type="button" title="Музыка" aria-label="Музыка" hidden>
+    <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+  </button>
+</div>
+<p id="hint" hidden>Крути и приближай галактику. Каждая светлая карточка — наше фото, нажми на неё</p>
+
+<div id="viewer" hidden>
+  <div class="v-backdrop"></div>
+  <figure class="v-card">
+    <div class="v-frame"><img class="v-img" alt=""></div>
+    <figcaption class="v-caption">
+      <p class="v-cap"></p>
+      <p class="v-meta"><time class="v-date"></time><span class="v-count"></span></p>
+    </figcaption>
+  </figure>
+  <button class="v-close round" type="button" aria-label="Закрыть">
+    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+  <button class="v-prev round" type="button" aria-label="Предыдущее фото">
+    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none"/></svg>
+  </button>
+  <button class="v-next round" type="button" aria-label="Следующее фото">
+    <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none"/></svg>
+  </button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

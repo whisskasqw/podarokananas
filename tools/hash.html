@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пароль для замка</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #12071a; color: #fff1f5; font: 16px/1.5 system-ui, sans-serif; padding: 16px; box-sizing: border-box; }
+  main { max-width: 420px; display: grid; gap: 12px; }
+  input { font: 20px system-ui; padding: 10px 12px; border-radius: 8px; border: 1px solid #a46; background: #2a0f22; color: inherit; }
+  code { display: block; padding: 12px; border-radius: 8px; background: #2a0f22; color: #ffb3cf; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Пароль для замка</h1>
+  <p>Введи дату начала отношений. Ниже появится строка, которую нужно вставить в <b>js/content.js</b> вместо старого значения <b>hash</b>.</p>
+  <input id="d" type="date">
+  <code id="out">—</code>
+</main>
+<script type="importmap">{ "imports": { "three": "data:text/javascript,export{}" } }</script>
+<script type="module">
+  import { hashCode } from '../js/util.js';
+  const d = document.getElementById('d'), out = document.getElementById('out');
+  d.addEventListener('input', () => {
+    if (!d.value) return;
+    const [y, m, day] = d.value.split('-');
+    out.textContent = `hash: '${hashCode(day + m + y)}',`;
+  });
+</script>
+</body>
+</html>

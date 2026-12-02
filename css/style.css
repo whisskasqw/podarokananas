@@ -1,0 +1,151 @@
+/* VOICE occasion: тихий, нежный подарок
+   IDEA ночное небо, в которое вплетены наши фото-полароиды
+   PICTURE 3D-сцена на весь экран: сначала замок-сердце, потом галактика
+   COLOUR сливово-чёрный фон, розовое золото, лиловый, тёплый белый
+   TYPE Cormorant Garamond (заголовки), Manrope (текст), Caveat (подписи на фото)
+   LAYOUT сцена во весь экран, текст в тихих углах; на телефоне — сверху заголовок, снизу управление */
+
+:root {
+  color-scheme: dark;
+  --bg: #12071a;
+  --ink: #fff1f5;
+  --muted: #d7b7c6;
+  --rose: #ff7aa8;
+  --rose-deep: #e0479a;
+  --gold: #f3c7c0;
+  --lilac: #b49cff;
+  --paper: #fff8f6;
+  --paper-ink: #3a1229;
+  --gut: max(5vw, 16px);
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 Manrope, system-ui, sans-serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+[hidden] { display: none !important; }
+
+#loading {
+  position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px;
+  background: var(--bg); z-index: 50; transition: opacity .9s ease;
+  font: italic 500 22px/1.2 "Cormorant Garamond", Georgia, serif; color: var(--muted);
+}
+#loading p { margin: 0; }
+#loading.gone { opacity: 0; pointer-events: none; }
+.pulse { width: 18px; height: 18px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 30px var(--rose); animation: beat 1.2s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: scale(.8); } 15% { transform: scale(1.15); } 30% { transform: scale(.9); } 45% { transform: scale(1.05); } }
+
+/* ── Замок ── */
+.lock-ui {
+  position: fixed; inset: 0; z-index: 5; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between; text-align: center;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(20px, 5vh, 48px)) var(--gut) calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 3.5vh, 36px));
+  transition: opacity .8s ease;
+}
+.lock-ui.opening { opacity: 0; }
+.lock-ui h1 {
+  margin: 0 auto; max-width: 16ch;
+  font: 600 clamp(32px, 6vw, 56px)/1.05 "Cormorant Garamond", Georgia, serif; letter-spacing: -.01em;
+  text-shadow: 0 0 30px rgba(255, 90, 150, .35);
+}
+.lock-top p { margin: 10px 0 0; color: var(--muted); font-size: clamp(15px, 2vw, 17px); }
+.lock-bottom { display: grid; justify-items: center; gap: 10px; }
+.lock-code { margin: 0; font: 600 22px/1 "Cormorant Garamond", Georgia, serif; letter-spacing: .12em; color: var(--gold); font-variant-numeric: tabular-nums; }
+.btn {
+  pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px;
+  padding: 13px 34px; min-height: 48px; font: 600 16px/1 Manrope, sans-serif; color: #2b0b1d;
+  background: linear-gradient(180deg, #ffd9e4, #f39bbb);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .35) inset, 0 8px 30px rgba(255, 80, 150, .35);
+  transition: transform .15s ease, box-shadow .2s ease;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5) inset, 0 10px 36px rgba(255, 80, 150, .5); }
+.btn:active { transform: translateY(1px) scale(.98); }
+.btn:focus-visible, .round:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.lock-msg { margin: 0; min-height: 1.4em; color: var(--rose); font: italic 600 19px/1.3 "Cormorant Garamond", Georgia, serif; }
+.lock-help { margin: 0; max-width: 34ch; color: var(--muted); font-size: 13px; opacity: .8; }
+.lock-hint { margin: 0; font-size: 13px; color: var(--lilac); }
+
+#flash { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: radial-gradient(circle, #fff 0%, #ffd1e2 40%, #ff9ac0 100%); transition: opacity .6s ease; }
+#flash.on { opacity: 1; }
+
+#greeting {
+  position: fixed; inset: 0; z-index: 6; pointer-events: none; display: grid; place-content: center; text-align: center;
+  padding: 0 var(--gut); opacity: 0; transform: scale(.96); transition: opacity 1.4s ease, transform 5s ease;
+}
+#greeting.show { opacity: 1; transform: scale(1); }
+#greeting.out { opacity: 0; transition: opacity 1.2s ease; }
+#greeting h2 { margin: 0; font: italic 600 clamp(40px, 8vw, 84px)/1.05 "Cormorant Garamond", Georgia, serif; text-shadow: 0 0 40px rgba(255, 90, 150, .6); }
+#greeting p { margin: 14px 0 0; color: var(--muted); font-size: clamp(16px, 2.2vw, 19px); }
+
+/* ── Галактика ── */
+#hud {
+  position: fixed; z-index: 4; pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + 20px); left: max(var(--gut), env(safe-area-inset-left, 0px));
+  animation: rise 1.4s ease both;
+}
+#hud h1 { margin: 0; font: italic 600 clamp(34px, 5vw, 52px)/1 "Cormorant Garamond", Georgia, serif; text-shadow: 0 0 24px rgba(255, 90, 150, .5); }
+#hud p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+#tools {
+  position: fixed; z-index: 4; display: flex; gap: 10px;
+  right: max(var(--gut), env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+.round {
+  width: 46px; height: 46px; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+  border: 1px solid rgba(255, 210, 225, .28); background: rgba(40, 12, 34, .55); color: var(--ink);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .2s ease, transform .15s ease;
+}
+.round:hover { background: rgba(90, 28, 70, .7); }
+.round:active { transform: scale(.94); }
+.round svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: currentColor; }
+.round path { fill: none; }
+#musicBtn:not(.on) { opacity: .6; }
+#hint {
+  position: fixed; z-index: 4; margin: 0; pointer-events: none; text-align: center;
+  left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+  width: min(440px, calc(100% - 2 * var(--gut) - 120px)); color: var(--muted); font-size: 14px;
+  animation: rise 1.2s ease both; transition: opacity 1.5s ease;
+}
+#hint.fade { opacity: 0; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+#hint { animation-name: hintIn; }
+@keyframes hintIn { from { opacity: 0; } }
+body.viewing #hud, body.viewing #tools, body.viewing #hint { opacity: 0; transition: opacity .4s ease; }
+
+/* ── Просмотр фото ── */
+#viewer { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; }
+.v-backdrop { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(60, 14, 48, .6), rgba(8, 2, 10, .88)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.v-card {
+  position: relative; margin: 0; padding: 14px 14px 0; border-radius: 6px; background: var(--paper);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 60px rgba(255, 110, 170, .18);
+  will-change: transform, opacity; touch-action: pan-y;
+}
+.v-frame { overflow: hidden; border-radius: 3px; background: #e9d6d3; }
+.v-img { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter .6s ease; user-select: none; -webkit-user-drag: none; }
+.v-img.soft { filter: blur(10px) saturate(1.1); }
+.v-caption { width: 0; min-width: 100%; padding: 12px 6px 14px; color: var(--paper-ink); }
+.v-cap { margin: 0; font: 700 clamp(24px, 3.4vw, 30px)/1.1 Caveat, cursive; }
+.v-meta { margin: 6px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #8a5a70; }
+.v-meta span { white-space: nowrap; }
+.v-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 16px); right: max(16px, env(safe-area-inset-right, 0px)); }
+.v-prev, .v-next { position: absolute; top: 50%; transform: translateY(-50%); }
+.v-prev { left: max(16px, env(safe-area-inset-left, 0px)); }
+.v-next { right: max(16px, env(safe-area-inset-right, 0px)); }
+.v-prev:active, .v-next:active { transform: translateY(-50%) scale(.94); }
+.v-heart { position: fixed; z-index: 11; pointer-events: none; color: var(--rose); filter: drop-shadow(0 0 6px rgba(255, 90, 150, .8)); }
+.v-heart svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+
+@media (max-width: 600px) {
+  .v-prev, .v-next { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: none; }
+  .v-prev { left: calc(50% - 56px); }
+  .v-next { right: calc(50% - 56px); }
+  .v-prev:active, .v-next:active { transform: scale(.94); }
+  .v-card { padding: 10px 10px 0; margin-bottom: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse { animation: none; }
+}
