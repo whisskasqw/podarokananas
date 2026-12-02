@@ -72,7 +72,7 @@ function createWarp(scene, count) {
 function monotone(xs, ys, slow = []) {
   const n = xs.length, d = [], m = new Array(n);
   for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
-  m[0] = 0; m[n - 1] = 0; // мягкий разгон и мягкая остановка
+  m[0] = d[0] * 1.9; m[n - 1] = 0; // стартуем сразу на скорости, в конце мягко останавливаемся
   slow.forEach((i) => { m[i] *= 0.4; }); // у фото камера притормаживает, между ними — плавно разгоняется
   for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]);
   return (x) => {
@@ -96,7 +96,7 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
   // разгон → подлёт → широкий облёт над диском (видно, какая она огромная) → спуск в рукав
   const keys = [
     [0, START],
-    [5.2, new THREE.Vector3(-90, 260, 1350)],
+    [4.4, new THREE.Vector3(-90, 260, 1350)],
     [9.8, new THREE.Vector3(-280, 150, 330)],
     [13.2, new THREE.Vector3(-175, 30, 120)],
   ];

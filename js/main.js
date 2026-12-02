@@ -91,25 +91,16 @@ let mode = 'lock', lock = null, fly = -1, introOn = false;
 let flyFrom = new THREE.Vector3(), targetFrom = TARGET.clone(), flyDur = 2.4;
 
 function enterGalaxy() {
-  // замок «втягивает» в свет, затем свет расходится, и мы уже несёмся сквозь звёзды
-  document.body.classList.add('leaving');
-  $('#flash').classList.add('on');
-  setTimeout(() => {
-    mode = 'galaxy';
-    introOn = true;
-    intro.start(clock.elapsedTime);
-    lock?.dispose();
-    $('#skipBtn').hidden = true;
-    canvas.style.transition = 'none';
-    document.body.classList.remove('leaving');
-    void canvas.offsetWidth;
-    canvas.style.transition = '';
-    requestAnimationFrame(() => $('#flash').classList.remove('on'));
-  }, 1300);
+  // камера пролетела сквозь сердце — без вспышек сразу несёмся сквозь звёзды
+  mode = 'galaxy';
+  introOn = true;
+  intro.start(clock.elapsedTime);
+  lock?.dispose();
+  $('#skipBtn').hidden = true;
 }
 
 if (params.has('open')) {
-  enterGalaxy();
+  setTimeout(enterGalaxy, 0); // после того как цикл и часы созданы
 } else {
   const startLock = (arrive) => {
     lock = createLock({
@@ -189,6 +180,7 @@ function loop() {
 }
 loop();
 window.__galaxy = { photos, gCam, controls, viewer, lock, intro, bloom };
+window.__lockU = () => lock?.opening; // прогресс открытия замка (для проверки анимации)
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);

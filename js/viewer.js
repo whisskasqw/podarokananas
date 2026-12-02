@@ -7,7 +7,7 @@ const easeInOut = (t) => (t < 0.5 ? 8 * t ** 4 : 1 - Math.pow(-2 * t + 2, 4) / 2
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SLOW = /slowmo/.test(location.search) ? 14 : 1;
 const OPEN_MS = reduced ? 1 : 360 * SLOW, CLOSE_MS = reduced ? 1 : 320 * SLOW; // быстро, но плавно
-const BORDER = 0.045, RADIUS = 0.05;                       // как у рамки-полароида на спрайте (framePhoto)
+const BORDER = 0, RADIUS = 0.06;                           // как у фото-спрайта (framePhoto): без рамки, скруглённые углы
 
 export function createViewer({ items, getRect, onOpen, onClose, setHidden }) {
   const root = document.getElementById('viewer');

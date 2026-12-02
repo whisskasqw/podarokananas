@@ -170,20 +170,13 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, ar
   collar.position.set(R, 2.02, 0);
   root.add(collar);
 
-  // ── Вспышка частиц при открытии ──
-  const burstN = 900, rb = rng(11);
-  const bPos = new Float32Array(burstN * 3), bVel = new Float32Array(burstN * 3);
-  for (let i = 0; i < burstN; i++) {
-    const v = new THREE.Vector3(rb() - 0.5, rb() - 0.5, rb() - 0.5).normalize().multiplyScalar(2 + rb() * 10);
-    bVel.set([v.x, v.y, v.z], i * 3);
-  }
-  const bGeo = new THREE.BufferGeometry();
-  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
-  const burst = new THREE.Points(bGeo, new THREE.PointsMaterial({
-    size: 0.22, map: glowTexture(), color: '#ff8fbd', transparent: true, opacity: 0,
-    depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-  }));
-  scene.add(burst);
+  // ── Светящийся контур сердца: расходится от замка, камера пролетает сквозь него ──
+  const ringMat = (op) => new THREE.MeshBasicMaterial({ color: '#ff9ab8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, userData: { op } });
+  const band = (outer, inner) => { const sh = heartShape(outer); const hole = new THREE.Path(heartShape(inner).getPoints(120)); sh.holes.push(hole); const g = new THREE.ShapeGeometry(sh, 64); g.center(); return g; };
+  const trail = new THREE.Group();
+  trail.add(new THREE.Mesh(band(2.62, 2.5), ringMat(1)), new THREE.Mesh(band(2.85, 2.3), ringMat(0.28)));
+  trail.visible = false;
+  scene.add(trail);
 
   // ── Ввод ──
   let enabled = true, active = 0, drag = null, opening = -1, shake = 0, done = false, typed = 0;
@@ -371,19 +364,23 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, ar
     if (opening >= 0) {
       opening += dt;
       const u = opening;
-      camera.position.z = baseZ * (1 + 0.28 * easeInOut(span(u, 0.2, 1.4)));
-      root.scale.setScalar(1 + Math.sin(span(u, 0, 0.35) * Math.PI) * 0.035);
+      // отъезд, пока замок открывается, затем быстрый рывок вперёд — сквозь сердце
+      const dash = Math.pow(span(u, 1.95, 2.75), 2.2);
+      camera.position.z = baseZ * (1 + 0.28 * easeInOut(span(u, 0.2, 1.4))) * (1 - 0.92 * dash);
+      // замок разгорается сердцем и улетает в точку
+      const away = Math.pow(span(u, 2.15, 2.7), 1.6);
+      root.scale.setScalar((1 + Math.sin(span(u, 0, 0.35) * Math.PI) * 0.035) * (1 - away));
+      // контур сердца расходится от замка навстречу камере
+      const rk = span(u, 1.8, 2.75);
+      trail.visible = rk > 0 && rk < 1;
+      trail.position.set(0, root.position.y + 0.15, 0.7);
+      trail.scale.setScalar(1 + Math.pow(rk, 1.8) * 5);
+      trail.children.forEach((m) => { m.material.opacity = m.material.userData.op * Math.sin(Math.min(1, rk * 1.4) * Math.PI * 0.5) * (1 - Math.pow(rk, 3)); });
       shackle.position.y = easeBack(span(u, 0.35, 0.9)) * 1.25;
       pivot.rotation.y = -easeInOut(span(u, 0.9, 1.8)) * Math.PI * 0.92;
-      bodyMat.emissiveIntensity = easeInOut(span(u, 1.2, 2.6)) * 0.55;
-      halo.material.opacity = 1 + easeInOut(span(u, 1.2, 2.8)) * 2.5;
-      if (u > 2.2) {
-        const k = u - 2.2;
-        burst.material.opacity = Math.max(0, 1 - k / 1.3);
-        for (let i = 0; i < burstN * 3; i++) bPos[i] = bVel[i] * easeOut(Math.min(1, k / 1.3)) * 1.3;
-        bGeo.attributes.position.needsUpdate = true;
-      }
-      if (u > 2.7 && !done) { done = true; onUnlock?.(code()); }
+      bodyMat.emissiveIntensity = easeInOut(span(u, 1.2, 2.2)) * 0.9;
+      halo.material.opacity = (1 + easeInOut(span(u, 1.2, 2.2)) * 1.6) * (1 - away);
+      if (u > 2.75 && !done) { done = true; onUnlock?.(code()); }
     }
   }
 
@@ -398,7 +395,7 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, ar
   // «Пропустить»: сразу запускаем анимацию открытия
   function skip() { if (enabled) unlock(); }
 
-  return { scene, camera, update, resize: fit, tryOpen, dispose, code, skip };
+  return { scene, camera, update, resize: fit, tryOpen, dispose, code, skip, get opening() { return opening; } };
 }
 
 function roundedRect(x, y, w, h, r) {

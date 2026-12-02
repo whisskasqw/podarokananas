@@ -80,7 +80,7 @@ export function loadImage(url) {
   });
 }
 
-// Рамка-полароид вокруг фотографии, чтобы фото в космосе выглядели как карточки
+// Фото для галактики: нужный размер и скруглённые углы
 export function framePhoto(src, maxSide) {
   const iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height;
   const aspect = iw / ih;
@@ -89,15 +89,12 @@ export function framePhoto(src, maxSide) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
-  const b = Math.max(2, Math.round(maxSide * 0.045));
-  const r = Math.max(2, Math.round(maxSide * 0.05));
-  roundRect(g, 0, 0, w, h, r);
-  g.fillStyle = '#fff6f8';
-  g.fill();
+  // без рамки: просто фото со скруглёнными углами
+  const r = Math.max(2, Math.round(maxSide * 0.06));
   g.save();
-  roundRect(g, b, b, w - 2 * b, h - 2 * b, Math.max(1, r - b / 2));
+  roundRect(g, 0, 0, w, h, r);
   g.clip();
-  g.drawImage(src, b, b, w - 2 * b, h - 2 * b);
+  g.drawImage(src, 0, 0, w, h);
   g.restore();
   return c;
 }
