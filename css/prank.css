@@ -1,0 +1,142 @@
+/* Нарочито ужасная открытка: кислотные градиенты, Comic Sans, кривые анимации.
+   Всё некрасивое здесь — специально. */
+
+#prank {
+  position: fixed; inset: 0; z-index: 40; overflow: hidden;
+  font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
+  color: #3a0050;
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.25) 0 12px, transparent 12px 24px),
+    linear-gradient(160deg, #ff00cc 0%, #ffe600 35%, #00ffd5 65%, #ff6a00 100%);
+  background-size: auto, 300% 300%;
+  animation: pk-bg 6s linear infinite;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: opacity 1.4s ease, filter 1.4s ease;
+}
+#prank.pk-leave { opacity: 0; filter: blur(12px); pointer-events: none; }
+@keyframes pk-bg { 0% { background-position: 0 0, 0% 50%; } 50% { background-position: 0 0, 100% 50%; } 100% { background-position: 0 0, 0% 50%; } }
+
+.pk-sparkles span { position: absolute; font-size: 26px; animation: pk-twirl 1.6s steps(4) infinite; pointer-events: none; }
+@keyframes pk-twirl { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(40deg) scale(1.5); } 100% { transform: rotate(-20deg) scale(.8); } }
+
+.pk-water {
+  position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); margin: 0;
+  text-align: center; font: 11px/1.3 "Times New Roman", serif; color: rgba(0,0,0,.45); padding: 0 16px;
+}
+
+/* обложка */
+.pk-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 16px 40px; text-align: center; }
+.pk-wordart {
+  margin: 0; font: 900 clamp(38px, 11vw, 74px)/1 Impact, "Arial Black", sans-serif; letter-spacing: .02em;
+  background: linear-gradient(90deg, red, orange, yellow, lime, cyan, blue, violet, red); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 2px #2a0040; filter: drop-shadow(5px 5px 0 #000);
+  transform: rotate(-6deg) skewX(-8deg); animation: pk-rainbow 1.2s linear infinite, pk-wobble 2.1s ease-in-out infinite;
+}
+.pk-wa2 { transform: rotate(4deg) skewX(10deg); animation-delay: .3s; font-size: clamp(30px, 9vw, 60px); }
+@keyframes pk-rainbow { to { background-position: 200% 0; } }
+@keyframes pk-wobble { 0%, 100% { translate: 0 0; } 25% { translate: -6px 4px; } 50% { translate: 5px -5px; } 75% { translate: -3px 6px; } }
+.pk-emoji-row { font-size: 34px; letter-spacing: -4px; animation: pk-wobble 1s infinite; }
+.pk-poem { margin: 0; max-width: 30ch; padding: 10px 14px; background: #fff7; border: 3px dashed #ff0090; border-radius: 4px 30px 6px 22px; font-size: 18px; line-height: 1.35; transform: rotate(-2deg); }
+.pk-poem small { display: block; margin-top: 4px; font-size: 11px; opacity: .6; }
+
+.pk-btn {
+  font: 700 18px/1.1 "Comic Sans MS", "Comic Neue", cursive; color: #fff; cursor: pointer; min-height: 48px;
+  padding: 14px 22px; border: 4px outset #ff4fd8; border-radius: 22px 6px 26px 8px;
+  background: linear-gradient(180deg, #ff4fd8, #7a00ff); text-shadow: 2px 2px 0 #000;
+  box-shadow: 6px 6px 0 #000; animation: pk-pulse 0.9s ease-in-out infinite;
+  transition: left .25s cubic-bezier(.5,-1.5,.5,2.5), top .25s cubic-bezier(.5,-1.5,.5,2.5), transform .25s;
+}
+.pk-btn:active { box-shadow: 1px 1px 0 #000; translate: 4px 4px; }
+@keyframes pk-pulse { 50% { scale: 1.08; filter: hue-rotate(60deg); } }
+
+.pk-float {
+  position: absolute; z-index: 5; transform: translate(-50%, 0); pointer-events: none; white-space: nowrap;
+  font: 700 22px "Comic Sans MS", "Comic Neue", cursive; color: #fff; -webkit-text-stroke: 1px #000; text-shadow: 3px 3px 0 #000;
+  animation: pk-floatup 1.4s ease-out forwards;
+}
+.pk-float.pk-good { color: #ffe600; font-size: 28px; }
+.pk-float.pk-bad { color: #ff3355; }
+@keyframes pk-floatup { 0% { opacity: 0; translate: 0 10px; rotate: -10deg; } 15% { opacity: 1; } 100% { opacity: 0; translate: 0 -80px; rotate: 12deg; } }
+
+/* общий каркас шагов */
+.pk-head { position: relative; z-index: 2; text-align: center; padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 0; }
+.pk-step { margin: 0; font-size: 13px; opacity: .8; }
+.pk-title { margin: 4px 0; font: 900 clamp(26px, 7vw, 42px)/1.05 "Comic Sans MS", "Comic Neue", cursive; color: #ff0090; -webkit-text-stroke: 1px #fff; text-shadow: 3px 3px 0 #2a0040; transform: rotate(-2deg); animation: pk-wobble 2.6s infinite; }
+.pk-hint { margin: 6px auto 0; max-width: 34ch; font-size: 15px; background: #ffffffa8; padding: 6px 10px; border-radius: 10px; }
+.pk-stage { position: absolute; left: 0; right: 0; top: 150px; bottom: 30px; }
+
+/* кот */
+.cat { width: 100%; height: 100%; overflow: visible; }
+.pk-cat-wrap { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(70vw, 280px); text-align: center; }
+.pk-cat { width: 100%; aspect-ratio: 200 / 240; animation: pk-wobble 1.8s ease-in-out infinite; }
+.pk-cat.pk-jump { animation: pk-jump .5s cubic-bezier(.3,-1,.6,2) 2; }
+@keyframes pk-jump { 0% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -90px; rotate: 25deg; } 100% { translate: 0 0; } }
+.pk-bubble { display: inline-block; margin-bottom: 4px; padding: 8px 14px; background: #fff; border: 3px solid #000; border-radius: 20px 20px 20px 4px; font-size: 17px; transform: rotate(3deg); }
+.pk-meter { margin: 4px 0 0; font-size: 16px; background: #fff9; border-radius: 8px; display: inline-block; padding: 2px 10px; }
+.pk-fish { position: absolute; z-index: 3; font-size: 42px; line-height: 1; background: none; border: 0; padding: 6px; cursor: pointer; animation: pk-swim 1.8s ease-in-out infinite alternate; }
+@keyframes pk-swim { 0% { transform: translate(0, 0) rotate(-12deg); } 100% { transform: translate(34px, -18px) rotate(14deg) scaleX(-1); } }
+
+/* лук */
+.pk-target { position: absolute; top: 8%; left: 50%; font-size: 58px; line-height: 1; filter: drop-shadow(0 0 12px #fff); }
+.pk-target.pk-hit { animation: pk-hit .5s; }
+@keyframes pk-hit { 50% { scale: 1.8; rotate: 40deg; filter: hue-rotate(120deg) drop-shadow(0 0 20px #fff); } }
+.pk-score { position: absolute; top: 0; left: 0; right: 0; margin: 0; text-align: center; font-size: 16px; }
+.pk-archer { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); width: min(58vw, 230px); }
+.pk-cat-small { width: 72%; margin: 0 auto -38%; }
+.bow { display: block; width: 62%; margin: 0 auto; overflow: visible; }
+.pk-power { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%) rotate(-1deg); width: min(70vw, 280px); height: 26px; border: 3px solid #000; background: #fff; border-radius: 6px; overflow: hidden; }
+.pk-power i { position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(90deg, #ff0040 0 10px, #ff9a00 10px 20px); }
+.pk-power span { position: relative; display: block; text-align: center; font-size: 14px; line-height: 20px; font-weight: 700; }
+.pk-arrow { position: absolute; z-index: 4; font-size: 44px; line-height: 1; color: #ff2d6f; text-shadow: 2px 2px 0 #000; pointer-events: none; }
+
+/* капча */
+.pk-captcha { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: min(84vw, 320px); margin: 0 auto; padding: 8px; background: #fff; border: 3px solid #4a8cff; box-shadow: 4px 4px 0 #000; transform: rotate(1deg); }
+.pk-cell { aspect-ratio: 1; font-size: clamp(34px, 11vw, 52px); background: #eef3ff; border: 2px solid #c7d6ff; cursor: pointer; transition: transform .2s cubic-bezier(.5,-1,.5,3); }
+.pk-cell.on { transform: scale(.82) rotate(-6deg); background: #ffde3a; border-color: #ff0090; }
+.pk-robot { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px auto 10px; width: max-content; padding: 10px 16px; background: #f9f9f9; border: 2px solid #aaa; font: 16px Arial, sans-serif; color: #222; transform: rotate(-2deg); }
+.pk-robot input { width: 24px; height: 24px; }
+.pk-ok { display: block; margin: 0 auto; }
+.pk-verdict { margin: 12px auto 0; max-width: 32ch; min-height: 1.4em; text-align: center; font-size: 18px; font-weight: 700; color: #fff; -webkit-text-stroke: .5px #000; text-shadow: 2px 2px 0 #000; }
+
+/* торт */
+.pk-cake { position: relative; width: min(82vw, 320px); margin: 24px auto 0; }
+.pk-candles { display: flex; justify-content: space-around; align-items: flex-end; height: 110px; padding: 0 14px; }
+.pk-candle { position: relative; width: 16px; height: var(--h); padding: 0; border: 2px solid #000; border-radius: 3px; background: repeating-linear-gradient(-45deg, #fff 0 6px, #ff3fa4 6px 12px); transform: rotate(var(--r)); cursor: pointer; }
+.pk-candle::before { content: ""; position: absolute; left: -16px; right: -16px; top: -60px; bottom: 0; } /* большая зона нажатия */
+.pk-candle i { position: absolute; left: 50%; top: -30px; width: 16px; height: 26px; margin-left: -8px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 50% 70%, #fff 0 20%, #ffe600 40%, #ff6a00 75%, transparent 76%); animation: pk-flame .3s steps(2) infinite alternate; }
+.pk-candle.out i { background: none; animation: none; }
+.pk-candle.out i::after { content: "💨"; position: absolute; left: -6px; top: -10px; font-size: 20px; animation: pk-floatup 1s forwards; }
+@keyframes pk-flame { to { transform: scale(1.2, .85) rotate(8deg); } }
+.pk-cake-body { height: 70px; background: #ff9ccf; border: 3px solid #000; border-radius: 16px 16px 6px 6px; display: grid; place-items: center; box-shadow: inset 0 14px 0 #fff, 5px 5px 0 #000; transform: rotate(-1.5deg); }
+.pk-cake-body span { font-size: 20px; font-weight: 700; color: #7a00ff; text-shadow: 1px 1px 0 #fff; }
+.pk-cake-low { width: 112%; margin-left: -6%; height: 60px; background: #ffe36b; transform: rotate(1deg); }
+
+/* генератор */
+.pk-gen { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 10px 16px; }
+.pk-out { min-height: 6.2em; width: min(90vw, 360px); margin: 0; padding: 14px; background: #000; color: #00ff66; font: 18px/1.35 "Courier New", monospace; border: 3px solid #00ff66; box-shadow: 0 0 0 4px #000, 6px 6px 0 6px #ff00cc; }
+.pk-count { margin: 0; font-size: 16px; }
+
+/* загрузка и финал */
+.pk-load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 0 16px; text-align: center; font-size: 20px; }
+.pk-load p { margin: 0; }
+.pk-bar { width: min(80vw, 320px); height: 28px; border: 3px solid #000; background: #fff; }
+.pk-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #00ff66, #00c3ff); transition: width .15s; }
+#prank.pk-glitch { animation: pk-glitch .12s steps(2) infinite; }
+@keyframes pk-glitch {
+  0% { filter: invert(1) hue-rotate(90deg); transform: translate(6px, -4px) skewX(8deg); }
+  50% { filter: saturate(8) hue-rotate(200deg); transform: translate(-8px, 5px) skewX(-12deg); clip-path: inset(10% 0 30% 0); }
+  100% { filter: none; transform: translate(3px, 2px); clip-path: inset(0 0 0 0); }
+}
+.pk-crack { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pk-crack path { fill: none; stroke: #fff; stroke-width: .5; stroke-dasharray: 200; stroke-dashoffset: 200; animation: pk-draw .5s ease-out forwards; filter: drop-shadow(0 0 1px #000); }
+@keyframes pk-draw { to { stroke-dashoffset: 0; } }
+.pk-joke { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; background: radial-gradient(circle, #1a0410 0%, #050106 75%); animation: pk-calm 1.2s ease .45s both; }
+@keyframes pk-calm { from { opacity: 0; } to { opacity: 1; } }
+.pk-joke p { margin: 0; color: #fff1f5; }
+.pk-joke-big { font: italic 600 clamp(48px, 12vw, 96px)/1 "Cormorant Garamond", Georgia, serif; text-shadow: 0 0 30px rgba(255, 70, 110, .6); }
+.pk-joke-small { font: 500 17px/1.4 Manrope, system-ui, sans-serif; color: #d7b7c6 !important; animation: pk-calm 1s ease 1.4s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  #prank, #prank * { animation-duration: 3s !important; }
+}

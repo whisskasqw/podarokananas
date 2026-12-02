@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createIntro } from './intro.js';
+import { runPrank } from './prank.js';
 import { createFly } from './fly.js';
 import content from './content.js';
 import { createLock } from './lock.js';
@@ -110,13 +111,19 @@ function enterGalaxy() {
 if (params.has('open')) {
   enterGalaxy();
 } else {
-  lock = createLock({
-    renderer, canvas, hash: content.lock.hash,
-    onUnlockStart: () => startMusic(),
-    onUnlock: () => enterGalaxy(),
-  });
-  $('#skipBtn').hidden = false;
-  $('#skipBtn').addEventListener('click', () => { $('#skipBtn').hidden = true; lock.skip(); });
+  const startLock = (arrive) => {
+    lock = createLock({
+      renderer, canvas, hash: content.lock.hash, arrive,
+      onUnlockStart: () => startMusic(),
+      onUnlock: () => enterGalaxy(),
+    });
+    mode = 'lock';
+    setTimeout(() => { $('#skipBtn').hidden = false; }, arrive ? 3000 : 0);
+  };
+  $('#skipBtn').addEventListener('click', () => { $('#skipBtn').hidden = true; lock?.skip(); });
+  // Сначала розыгрыш — нарочито ужасная открытка; ?noprank — сразу к замку
+  if (params.has('noprank')) startLock(false);
+  else { mode = 'prank'; runPrank({ onDone: () => startLock(true) }); }
 }
 $('#loading').classList.add('gone');
 

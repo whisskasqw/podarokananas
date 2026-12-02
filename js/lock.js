@@ -8,7 +8,7 @@ const WHEELS = 8;
 const STEP = (Math.PI * 2) / 10;
 const easeBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
-export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) {
+export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock, arrive: arriveOnStart = false }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#030106');
   const sky = createSky(scene, { radius: 900, stars: 3500, comets: 6, cometSize: 0.35, cometSpeed: 0.3, gap: [0.4, 3.5], drift: 0.006 });
@@ -60,7 +60,12 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
   const darkMat = new THREE.MeshStandardMaterial({ color: '#1e0814', metalness: 0.4, roughness: 0.7 });
 
   const root = new THREE.Group();
-  scene.add(root);
+  // отдельная группа для красивого прилёта замка из глубины
+  const flyIn = new THREE.Group();
+  scene.add(flyIn);
+  flyIn.add(root);
+  let arrive = arriveOnStart ? 0 : -1;
+  if (arriveOnStart) flyIn.position.z = -120;
 
   // Корпус
   const bodyGeo = new THREE.ExtrudeGeometry(heartShape(2.3), {
@@ -325,6 +330,16 @@ export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) 
 
   function update(dt, t) {
     sky.update(dt, t, camera);
+    if (arrive >= 0) {
+      // замок прилетает из глубины по плавной спирали, делает оборот и мягко встаёт на место
+      arrive += dt;
+      const k = span(arrive, 0, 3.2), e = 1 - Math.pow(1 - k, 4);
+      flyIn.position.set(Math.sin(k * Math.PI) * 2.2 * (1 - k), -Math.sin(k * Math.PI) * 1.2 * (1 - k), -120 * (1 - e));
+      flyIn.rotation.set(0, (1 - e) * Math.PI * 2.5, (1 - e) * 0.5);
+      flyIn.scale.setScalar(0.6 + 0.4 * e + Math.sin(span(arrive, 2.4, 3.4) * Math.PI) * 0.03);
+      halo.material.opacity = e;
+      if (arrive > 3.4) { arrive = -1; flyIn.position.set(0, 0, 0); flyIn.rotation.set(0, 0, 0); flyIn.scale.setScalar(1); }
+    }
     // колёсики: пружина с лёгким «дотягиванием»
     wheels.forEach((w, i) => {
       const target = (w.pos + 0.5) * STEP;
