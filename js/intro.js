@@ -69,10 +69,11 @@ function createWarp(scene, count) {
 }
 
 // Монотонная кубическая интерполяция (Фриче–Карлсон): плавная скорость без «отката» назад
-function monotone(xs, ys) {
+function monotone(xs, ys, slow = []) {
   const n = xs.length, d = [], m = new Array(n);
   for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
   m[0] = 0; m[n - 1] = 0; // мягкий разгон и мягкая остановка
+  slow.forEach((i) => { m[i] *= 0.4; }); // у фото камера притормаживает, между ними — плавно разгоняется
   for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]);
   return (x) => {
     if (x <= xs[0]) return ys[0];
@@ -95,16 +96,16 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
   // разгон → подлёт → широкий облёт над диском (видно, какая она огромная) → спуск в рукав
   const keys = [
     [0, START],
-    [4.6, new THREE.Vector3(-90, 260, 1350)],
-    [8.2, new THREE.Vector3(-280, 150, 330)],
-    [11.0, new THREE.Vector3(-175, 32, 120)],
+    [5.2, new THREE.Vector3(-90, 260, 1350)],
+    [9.8, new THREE.Vector3(-280, 150, 330)],
+    [13.2, new THREE.Vector3(-175, 30, 120)],
   ];
   // где хотим встретить фото: [время, радиус, азимут]
-  const SPOTS = [[12.8, 106, 2.45], [14.2, 88, 2.05], [15.6, 70, 1.6], [17.0, 52, 1.1]];
-  const TAIL = [[19.4, new THREE.Vector3(60, 50, 120)], [23.0, camEnd.clone()]];
+  const SPOTS = [[16.0, 106, 2.45], [18.9, 82, 1.95], [21.8, 58, 1.4]];
+  const TAIL = [[25.2, new THREE.Vector3(55, 50, 125)], [29.5, camEnd.clone()]];
   const END = TAIL[TAIL.length - 1][0];
 
-  let curve = null, param = null, t0 = 0, time = -1, chosen = [];
+  let curve = null, param = null, t0 = 0, time = -1, chosen = [], total = 1;
   const prev = new THREE.Vector3(), look = new THREE.Vector3(), ahead = new THREE.Vector3(), tmp = new THREE.Vector3();
 
   function predict(s, at) {
@@ -133,14 +134,21 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
       // пролетаем впритирку: чуть сбоку и чуть выше карточки
       const p = predict(best, now + tt);
       const side = si % 2 ? 1 : -1;
-      tmp.set(-p.z, 0, p.x).normalize().multiplyScalar(0.55 * side);
-      p.add(tmp).add(new THREE.Vector3(0, 0.35, 0));
+      tmp.set(-p.z, 0, p.x).normalize().multiplyScalar(1.05 * side);
+      p.add(tmp).add(new THREE.Vector3(0, 0.45, 0));
       pts.push(p);
       times.push(tt);
     });
     TAIL.forEach(([tt, p]) => { pts.push(p.clone()); times.push(tt); });
     curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-    param = monotone(times, times.map((_, i) => i / (times.length - 1)));
+    const slow = times.map((_, i) => i).filter((i) => i >= keys.length && i < keys.length + chosen.length);
+    // время → доля пройденного пути (по длине дуги), чтобы скорость менялась плавно, без рывков внутри участков
+    const DIV = 6000; // путь длинный, а участки у фото короткие — нужна мелкая сетка
+    curve.arcLengthDivisions = DIV;
+    const L = curve.getLengths();
+    total = L[DIV];
+    const arc = times.map((_, i) => L[Math.round((i / (times.length - 1)) * DIV)] / total);
+    param = monotone(times, arc, slow);
     camera.position.copy(START);
     prev.copy(START);
     look.set(0, 0, 0);
@@ -153,13 +161,19 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
     if (time < 0) return true;
     time = Math.min(END, now - t0);
     const u = param(time);
-    curve.getPoint(u, camera.position);
-    curve.getPoint(Math.min(1, param(time + 0.35)), ahead);
+    curve.getPointAt(Math.min(1, u), camera.position);
+    // смотрим на точку пути в 14 единицах впереди — направление не дёргается, даже когда камера притормаживает
+    curve.getPointAt(Math.min(1, u + 14 / total), ahead);
     if (ahead.distanceToSquared(camera.position) < 1e-4) ahead.copy(target);
+    // взгляд почти горизонтальный и чуть вниз — диск с фото всегда в кадре
+    tmp.subVectors(ahead, camera.position);
+    const hl = Math.hypot(tmp.x, tmp.z) || 1;
+    tmp.y = THREE.MathUtils.clamp(tmp.y, -0.35 * hl, 0.05 * hl) - 0.08 * hl;
+    ahead.copy(camera.position).add(tmp.setLength(30));
     // в начале и в конце смотрим на центр галактики, в середине — по ходу полёта
-    const w = Math.max(1 - smooth(9.0, 11.4, time), smooth(16.4, 18.2, time));
+    const w = Math.max(1 - smooth(10.8, 13.4, time), smooth(22.2, 24.6, time));
     tmp.copy(ahead).lerp(target, w);
-    look.lerp(tmp, Math.min(1, dt * 3));
+    look.lerp(tmp, Math.min(1, dt * 2));
     camera.lookAt(look);
 
     const speed = dt > 0 ? prev.distanceTo(camera.position) / dt : 0;
@@ -184,5 +198,5 @@ export function createIntro({ scene, camera, photos, camEnd, target, mobile }) {
   // Для отладки: перемотать пролёт
   function seek(t) { if (time >= 0) t0 += time - Math.max(0, Math.min(END - 0.001, t)); }
 
-  return { start, update, seek, get active() { return time >= 0; }, duration: END };
+  return { start, update, seek, get active() { return time >= 0; }, get time() { return time; }, duration: END };
 }
