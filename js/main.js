@@ -6,14 +6,14 @@ import { createGalaxy } from './galaxy.js';
 import { createPhotos } from './photos.js';
 import { createViewer } from './viewer.js';
 import { makeDemoItems, makeRealItems } from './items.js';
-import { fontsReady, isMobile, codeToISO, daysSince, plural, formatDate, easeInOut } from './util.js';
+import { fontsReady, isMobile, easeInOut } from './util.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#scene');
 const params = new URLSearchParams(location.search);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.75 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -22,23 +22,24 @@ await fontsReady();
 
 // ── Галактика (строится сразу, пока на экране замок) ──
 const gScene = new THREE.Scene();
-gScene.background = new THREE.Color('#07030d');
-const gCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 2000);
-const CAM_END = isMobile ? new THREE.Vector3(0, 36, 84) : new THREE.Vector3(0, 26, 62);
-const CAM_START = new THREE.Vector3(0, 140, 260);
+gScene.background = new THREE.Color('#030107');
+const gCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 8000);
+const TARGET = new THREE.Vector3(0, 10, 0);
+const CAM_END = innerWidth < innerHeight ? new THREE.Vector3(0, 190, 340) : new THREE.Vector3(0, 95, 215);
+const CAM_START = new THREE.Vector3(0, 900, 1500);
 gCam.position.copy(CAM_START);
 
 const controls = new OrbitControls(gCam, canvas);
 Object.assign(controls, {
-  enabled: false, enableDamping: true, dampingFactor: 0.06, rotateSpeed: 0.55, zoomSpeed: 1.1,
-  minDistance: 1.2, maxDistance: 170, zoomToCursor: true, screenSpacePanning: false, maxPolarAngle: Math.PI * 0.94,
+  enabled: false, enableDamping: true, dampingFactor: 0.06, rotateSpeed: 0.5, zoomSpeed: 1.25,
+  minDistance: 1.2, maxDistance: 900, zoomToCursor: true, screenSpacePanning: false, maxPolarAngle: Math.PI * 0.94,
 });
-controls.target.set(0, 1, 0);
+controls.target.copy(TARGET);
 
-const galaxy = createGalaxy({ scene: gScene, mobile: isMobile, words: content.words });
+const galaxy = createGalaxy({ scene: gScene, renderer, mobile: isMobile, words: content.words });
 galaxy.resize(renderer.domElement.height);
 const items = content.photos.length ? makeRealItems(content.photos) : makeDemoItems(content.demo.count, content.demo.start);
-const photos = createPhotos({ parent: galaxy.group, items });
+const photos = createPhotos({ scene: gScene, items });
 const viewer = createViewer({
   items,
   getRect: (i) => photos.screenRect(i, gCam),
@@ -69,58 +70,29 @@ $('#musicBtn').addEventListener('click', () => {
   else { audio.pause(); $('#musicBtn').classList.remove('on'); }
 });
 
-// ── Замок ──
+// ── Замок → галактика ──
 let mode = 'lock', lock = null, fly = -1;
+let flyFrom = CAM_START.clone(), targetFrom = TARGET.clone(), flyDur = 5.5;
 
-function setupHud(code) {
-  $('#hudTitle').textContent = content.title;
-  if (code) {
-    const iso = codeToISO(code), n = daysSince(iso);
-    $('#hudSub').textContent = `с ${formatDate(iso)} · ${n} ${plural(n, 'день', 'дня', 'дней')} вместе`;
-  } else $('#hudSub').textContent = `${items.length} ${plural(items.length, 'момент', 'момента', 'моментов')} вместе`;
-}
-
-function enterGalaxy(code) {
-  setupHud(code);
+function enterGalaxy() {
   $('#flash').classList.add('on');
   setTimeout(() => {
     mode = 'galaxy';
     fly = 0;
-    $('#lockUI').hidden = true;
     lock?.dispose();
     $('#flash').classList.remove('on');
-    const g = $('#greeting');
-    $('#greetTitle').textContent = content.greeting.title;
-    $('#greetText').textContent = content.greeting.text;
-    g.hidden = false;
-    g.classList.add('show');
-    setTimeout(() => g.classList.add('out'), 4200);
-    setTimeout(() => { g.hidden = true; }, 5600);
-    setTimeout(() => { $('#hud').hidden = false; $('#tools').hidden = false; $('#hint').hidden = false; }, 4600);
-    setTimeout(() => $('#hint').classList.add('fade'), 13000);
+    setTimeout(() => { $('#tools').hidden = false; }, 4000);
   }, 650);
 }
 
 if (params.has('open')) {
-  enterGalaxy(null);
+  enterGalaxy();
 } else {
-  $('#lockTitle').textContent = content.lock.title;
-  $('#lockPrompt').textContent = content.lock.prompt;
-  $('#lockHint').textContent = content.lock.hint || '';
-  $('#lockHint').hidden = !content.lock.hint;
-  const msg = $('#lockMsg');
   lock = createLock({
     renderer, canvas, hash: content.lock.hash,
-    onChange: () => { msg.textContent = ''; },
-    onWrong: () => {
-      const lines = ['Не та дата. Вспомни тот самый день', 'Почти. Попробуй ещё', 'Сердце пока закрыто'];
-      msg.textContent = lines[Math.floor(Math.random() * lines.length)];
-    },
-    onUnlockStart: () => { msg.textContent = ''; $('#lockUI').classList.add('opening'); startMusic(); },
-    onUnlock: (c) => enterGalaxy(c),
+    onUnlockStart: () => startMusic(),
+    onUnlock: () => enterGalaxy(),
   });
-  $('#tryBtn').addEventListener('click', () => lock.tryOpen());
-  $('#lockUI').hidden = false;
 }
 $('#loading').classList.add('gone');
 
@@ -142,11 +114,10 @@ $('#homeBtn').addEventListener('click', () => {
   flyFrom = gCam.position.clone();
   targetFrom = controls.target.clone();
   fly = 0;
-  flyDur = 2.2;
+  flyDur = 2.4;
 });
 
 // ── Цикл ──
-let flyFrom = CAM_START.clone(), targetFrom = new THREE.Vector3(0, 1, 0), flyDur = 4.8;
 const clock = new THREE.Clock();
 function loop() {
   const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
@@ -158,9 +129,9 @@ function loop() {
       fly = Math.min(1, fly + Math.min(rawDt, 0.25) / flyDur);
       const k = easeInOut(fly);
       gCam.position.lerpVectors(flyFrom, CAM_END, k);
-      controls.target.lerpVectors(targetFrom, new THREE.Vector3(0, 1, 0), k);
+      controls.target.lerpVectors(targetFrom, TARGET, k);
       gCam.lookAt(controls.target);
-      if (fly >= 1) { fly = -1; controls.enabled = true; flyDur = 4.8; }
+      if (fly >= 1) { fly = -1; controls.enabled = true; }
     } else controls.update();
     if (hoverQueued && !viewer.isOpen()) {
       const i = photos.pick(hoverQueued.clientX, hoverQueued.clientY, gCam);
@@ -169,7 +140,7 @@ function loop() {
       hoverQueued = null;
     }
     galaxy.update(dt, t, gCam);
-    photos.update(dt, gCam);
+    photos.update(dt, t, gCam);
     renderer.render(gScene, gCam);
   }
   requestAnimationFrame(loop);

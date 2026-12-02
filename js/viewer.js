@@ -12,7 +12,6 @@ export function createViewer({ items, getRect, onOpen, onClose }) {
   const img = root.querySelector('.v-img');
   const date = root.querySelector('.v-date');
   const cap = root.querySelector('.v-cap');
-  const count = root.querySelector('.v-count');
   const caption = root.querySelector('.v-caption');
   let idx = -1, busy = false;
 
@@ -34,7 +33,6 @@ export function createViewer({ items, getRect, onOpen, onClose }) {
     date.textContent = formatDate(it.date);
     cap.textContent = it.caption || '';
     cap.hidden = !it.caption;
-    count.textContent = `${i + 1} из ${items.length}`;
     it.full().then((url) => {
       if (idx !== i) return;
       const im = new Image();

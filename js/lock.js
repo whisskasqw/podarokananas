@@ -1,142 +1,178 @@
-// 3D-замок в форме сердца с кодовыми колёсиками ДД.ММ.ГГГГ
+// 3D-замок-сердце: потёртый розовый металл, рамка с окошками, кодовые колёсики ДД.ММ.ГГГГ
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { heartShape, hashCode, glowTexture, rng, easeInOut, easeOut, span } from './util.js';
+import { heartShape, heartXY, hashCode, glowTexture, rng, easeInOut, easeOut, span } from './util.js';
 
 const WHEELS = 8;
 const STEP = (Math.PI * 2) / 10;
+const easeBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
-export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlockStart, onUnlock }) {
+export function createLock({ renderer, canvas, hash, onUnlockStart, onUnlock }) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#12071a');
+  scene.background = new THREE.Color('#0c050f');
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.55;
 
-  const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 200);
-  const key = new THREE.DirectionalLight('#fff3f0', 2.2);
-  key.position.set(3, 5, 7);
-  const rim = new THREE.DirectionalLight('#ff5d97', 4);
-  rim.position.set(-6, 3, -5);
-  const fill = new THREE.PointLight('#ff8fb8', 8, 0, 2);
-  fill.position.set(0, -3, 5);
-  scene.add(key, rim, fill);
+  const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200);
+  const key = new THREE.DirectionalLight('#fff0e8', 2.6);
+  key.position.set(4, 6, 7);
+  const rim = new THREE.DirectionalLight('#ff4f8f', 5);
+  rim.position.set(-6, 3, -6);
+  const cool = new THREE.DirectionalLight('#b9a6ff', 1.2);
+  cool.position.set(-7, -2, 3);
+  scene.add(key, rim, cool);
 
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture([[0, 'rgba(255,110,170,.55)'], [0.4, 'rgba(160,60,140,.22)'], [1, 'rgba(60,10,60,0)']]),
+    map: glowTexture([[0, 'rgba(255,90,160,.32)'], [0.45, 'rgba(140,40,120,.12)'], [1, 'rgba(40,5,40,0)']]),
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
-  halo.scale.set(16, 16, 1);
-  halo.position.z = -4;
+  halo.scale.set(18, 18, 1);
+  halo.position.set(0, 0.4, -5);
   scene.add(halo);
 
-  // Плавающие искры на фоне
-  const sparkN = 320, r0 = rng(3);
+  // Пылинки на фоне
+  const sparkN = 260, r0 = rng(3);
   const sparkPos = new Float32Array(sparkN * 3), sparkVel = new Float32Array(sparkN);
   for (let i = 0; i < sparkN; i++) {
-    sparkPos.set([(r0() - 0.5) * 30, (r0() - 0.5) * 20, -12 + r0() * 10], i * 3);
-    sparkVel[i] = 0.15 + r0() * 0.5;
+    sparkPos.set([(r0() - 0.5) * 34, (r0() - 0.5) * 22, -14 + r0() * 10], i * 3);
+    sparkVel[i] = 0.1 + r0() * 0.35;
   }
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
-  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
-    size: 0.22, map: glowTexture(), color: '#ff9cc4', transparent: true, opacity: 0.8,
+  scene.add(new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+    size: 0.12, map: glowTexture(), color: '#ff9cc4', transparent: true, opacity: 0.7,
     depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-  }));
-  scene.add(sparks);
+  })));
 
-  // ── Корпус ──
+  // ── Материалы: потёртый металл ──
+  const pinkTex = wornTextures('#c9849b', 1);
+  const bronzeTex = wornTextures('#c9a08f', 2);
+  const metal = (t, extra = {}) => new THREE.MeshStandardMaterial({
+    map: t.map, roughnessMap: t.rough, bumpMap: t.rough, bumpScale: 0.6,
+    color: '#ffffff', metalness: 0.82, roughness: 1, ...extra,
+  });
+  const bodyMat = metal(pinkTex, { emissive: '#ff2f78', emissiveIntensity: 0 });
+  const rimMat = metal(bronzeTex);
+  const shMat = metal(pinkTex);
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1e0814', metalness: 0.4, roughness: 0.7 });
+
   const root = new THREE.Group();
   scene.add(root);
+
+  // Корпус
   const bodyGeo = new THREE.ExtrudeGeometry(heartShape(2.3), {
-    depth: 0.9, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.2, bevelSegments: 10, curveSegments: 64,
+    depth: 1.0, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 8, curveSegments: 72,
   });
   bodyGeo.center();
-  const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: '#e9a2a6', metalness: 1, roughness: 0.26, clearcoat: 0.6, clearcoatRoughness: 0.2,
-    emissive: '#ff2f78', emissiveIntensity: 0,
-  });
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  root.add(body);
-  const FRONT = 0.67;
+  root.add(new THREE.Mesh(bodyGeo, bodyMat));
+  const FRONT = 0.62;
 
-  const WY = 0.3;
-  const plate = new THREE.Mesh(
-    new RoundedBoxGeometry(3.7, 1.12, 0.3, 4, 0.14),
-    new THREE.MeshPhysicalMaterial({ color: '#2b0f22', metalness: 0.5, roughness: 0.35, clearcoat: 1 }),
-  );
-  plate.position.set(0, WY, FRONT);
-  root.add(plate);
+  // Выпуклый ободок-сердце на лицевой стороне
+  const rimShape = heartShape(2.36);
+  const hole = new THREE.Path();
+  for (let i = 0; i <= 120; i++) {
+    const [x, y] = heartXY((i / 120) * Math.PI * 2);
+    if (i === 0) hole.moveTo(x * 2.17, y * 2.17 + 0.02); else hole.lineTo(x * 2.17, y * 2.17 + 0.02);
+  }
+  rimShape.holes.push(hole);
+  const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 4, curveSegments: 72 });
+  const bb = new THREE.Box3().setFromBufferAttribute(new THREE.ExtrudeGeometry(heartShape(2.3), { depth: 0.1, bevelEnabled: false }).attributes.position);
+  rimGeo.translate(0, -(bb.max.y + bb.min.y) / 2, 0);
+  const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+  rimMesh.position.z = FRONT - 0.02;
+  root.add(rimMesh);
 
-  // Замочная скважина в форме сердечка
-  const hole = new THREE.Mesh(new THREE.ShapeGeometry(heartShape(0.3)), new THREE.MeshBasicMaterial({ color: '#4a1530' }));
-  hole.position.set(0, -1.0, FRONT + 0.005);
-  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.32), hole.material);
-  slot.position.set(0, -1.33, FRONT + 0.005);
-  root.add(hole, slot);
-
-  // ── Колёсики ──
-  const digitTex = makeDigitTexture();
-  const capMat = new THREE.MeshPhysicalMaterial({ color: '#e9a2a6', metalness: 1, roughness: 0.3 });
-  const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.34, 64);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheels = [];
+  // ── Рамка с окошками и колёсики ──
+  const WY = 0.25, FW = 3.75, FH = 1.32;
   const xs = [];
-  let x = -1.66;
-  for (let i = 0; i < WHEELS; i++) {
-    xs.push(x);
-    x += 0.37 + (i === 1 || i === 3 ? 0.17 : 0);
-  }
+  let x = 0;
+  for (let i = 0; i < WHEELS; i++) { xs.push(x); x += 0.4 + (i === 1 || i === 3 ? 0.14 : 0); }
   const shift = -(xs[0] + xs[WHEELS - 1]) / 2;
-  for (let i = 0; i < WHEELS; i++) {
-    const mat = new THREE.MeshPhysicalMaterial({
-      map: digitTex, metalness: 0.15, roughness: 0.45, clearcoat: 0.8, emissive: '#ff4d8d', emissiveIntensity: 0,
-    });
-    const m = new THREE.Mesh(wheelGeo, [mat, capMat, capMat]);
-    m.position.set(xs[i] + shift, WY, FRONT);
-    root.add(m);
-    wheels.push({ mesh: m, mat, pos: 0, angle: STEP * 0.5 });
-  }
+  for (let i = 0; i < WHEELS; i++) xs[i] += shift;
+
+  const frameShape = roundedRect(-FW / 2, -FH / 2, FW, FH, 0.16);
+  xs.forEach((wx) => frameShape.holes.push(roundedRect(wx - 0.165, -0.49, 0.33, 0.98, 0.04)));
+  const frame = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(frameShape, { depth: 0.09, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 3 }),
+    rimMat,
+  );
+  frame.position.set(0, WY, FRONT + 0.1);
+  root.add(frame);
+  const recess = new THREE.Mesh(new THREE.BoxGeometry(FW - 0.12, FH - 0.12, 0.04), darkMat);
+  recess.position.set(0, WY, FRONT + 0.06);
+  root.add(recess);
   [1, 3].forEach((i) => {
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), capMat);
-    dot.position.set((xs[i] + xs[i + 1]) / 2 + shift, WY - 0.28, FRONT + 0.16);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), rimMat);
+    dot.position.set((xs[i] + xs[i + 1]) / 2, WY - 0.38, FRONT + 0.24);
     root.add(dot);
   });
 
-  // ── Дужка ──
-  const shMat = new THREE.MeshPhysicalMaterial({ color: '#f6d9d4', metalness: 1, roughness: 0.16, clearcoat: 0.7 });
-  const R = 1.22, tube = 0.17, legLen = 1.35, baseY = 1.3;
+  const digits = makeDigitTextures();
+  const wheelGeo = makeWheelGeometry();
+  const wheels = xs.map((wx) => {
+    const mat = new THREE.MeshStandardMaterial({
+      map: digits.map, bumpMap: digits.bump, bumpScale: 3, metalness: 0.75, roughness: 0.42,
+      emissive: '#ff4d8d', emissiveIntensity: 0,
+    });
+    const m = new THREE.Mesh(wheelGeo, mat);
+    m.position.set(wx, WY, FRONT + 0.08);
+    root.add(m);
+    return { mesh: m, mat, pos: 0, angle: STEP * 0.5, vel: 0 };
+  });
+  // ось с ручками по бокам
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, FW + 0.25, 16), rimMat);
+  axle.rotation.z = Math.PI / 2;
+  axle.position.set(0, WY, FRONT + 0.08);
+  root.add(axle);
+  [-1, 1].forEach((sgn) => {
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 28), rimMat);
+    knob.rotation.z = Math.PI / 2;
+    knob.position.set(sgn * (FW / 2 + 0.16), WY, FRONT + 0.08);
+    root.add(knob);
+  });
+
+  // Скважина
+  const keyhole = new THREE.Mesh(new THREE.ShapeGeometry(heartShape(0.22)), darkMat);
+  keyhole.position.set(0, -1.05, FRONT + 0.005);
+  root.add(keyhole);
+
+  // ── Дужка и втулка ──
+  const R = 1.12, tube = 0.2, legLen = 1.55, baseY = 1.2;
   const pivot = new THREE.Group();
   pivot.position.x = R;
   const shackle = new THREE.Group();
   shackle.position.x = -R;
-  const arc = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 24, 72, Math.PI), shMat);
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 32, 80, Math.PI), shMat);
   arc.position.y = baseY + legLen;
-  const legGeo = new THREE.CylinderGeometry(tube, tube, legLen, 24);
+  const legGeo = new THREE.CylinderGeometry(tube, tube, legLen, 32);
   const legL = new THREE.Mesh(legGeo, shMat), legR = new THREE.Mesh(legGeo, shMat);
   legL.position.set(-R, baseY + legLen / 2, 0);
   legR.position.set(R, baseY + legLen / 2, 0);
   shackle.add(arc, legL, legR);
   pivot.add(shackle);
   root.add(pivot);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.34, 40), rimMat);
+  collar.position.set(R, 2.02, 0);
+  root.add(collar);
 
   // ── Вспышка частиц при открытии ──
   const burstN = 900, rb = rng(11);
   const bPos = new Float32Array(burstN * 3), bVel = new Float32Array(burstN * 3);
   for (let i = 0; i < burstN; i++) {
-    const v = new THREE.Vector3(rb() - 0.5, rb() - 0.5, rb() - 0.5).normalize().multiplyScalar(2 + rb() * 9);
+    const v = new THREE.Vector3(rb() - 0.5, rb() - 0.5, rb() - 0.5).normalize().multiplyScalar(2 + rb() * 10);
     bVel.set([v.x, v.y, v.z], i * 3);
   }
   const bGeo = new THREE.BufferGeometry();
   bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
   const burst = new THREE.Points(bGeo, new THREE.PointsMaterial({
-    size: 0.3, map: glowTexture(), color: '#ff8fbd', transparent: true, opacity: 0,
+    size: 0.22, map: glowTexture(), color: '#ff8fbd', transparent: true, opacity: 0,
     depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   }));
   scene.add(burst);
 
-  // ── Состояние и ввод ──
-  let enabled = true, active = 0, drag = null, opening = -1, shake = 0, done = false;
+  // ── Ввод ──
+  let enabled = true, active = 0, drag = null, opening = -1, shake = 0, done = false, typed = 0;
   const pointer = new THREE.Vector2(), tilt = new THREE.Vector2();
   const ray = new THREE.Raycaster();
   const meshes = wheels.map((w) => w.mesh);
@@ -146,28 +182,31 @@ export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlock
 
   function setPos(i, p) {
     if (wheels[i].pos === p) return;
+    const dir = Math.sign(p - wheels[i].pos);
     wheels[i].pos = p;
+    wheels[i].vel += dir * 3;
     tick();
-    onChange?.(code());
     if (isRight()) unlock();
   }
 
+  let baseZ = 20;
   function fit() {
     camera.aspect = innerWidth / innerHeight;
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const needH = 6.4 / 2 / 0.6 / t;
-    const needW = 4.8 / 2 / 0.86 / (t * camera.aspect);
-    camera.position.set(0, 0, Math.max(needH, needW));
+    const needH = 6.3 / 2 / 0.74 / t;
+    const needW = 5.0 / 2 / 0.92 / (t * camera.aspect);
+    baseZ = Math.max(needH, needW);
+    camera.position.set(0, 0, baseZ);
     camera.updateProjectionMatrix();
   }
   fit();
 
-  function wheelAt(e) {
+  function hitAt(e, list) {
     pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(pointer, camera);
-    const hit = ray.intersectObjects(meshes, false)[0];
-    return hit ? meshes.indexOf(hit.object) : -1;
+    return ray.intersectObjects(list, true)[0];
   }
+  const wheelAt = (e) => { const h = hitAt(e, meshes); return h ? meshes.indexOf(h.object) : -1; };
   function wheelScreenY(i) {
     const v = wheels[i].mesh.getWorldPosition(new THREE.Vector3()).project(camera);
     return (-v.y * 0.5 + 0.5) * innerHeight;
@@ -177,7 +216,7 @@ export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlock
     if (!enabled) return;
     ensureAudio();
     const i = wheelAt(e);
-    if (i < 0) return;
+    if (i < 0) { if (hitAt(e, [root])) tryOpen(); return; }
     active = i;
     drag = { i, y0: e.clientY, pos0: wheels[i].pos, moved: false };
     canvas.setPointerCapture?.(e.pointerId);
@@ -188,9 +227,10 @@ export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlock
     if (drag) {
       const dy = e.clientY - drag.y0;
       if (Math.abs(dy) > 8) drag.moved = true;
-      if (drag.moved) setPos(drag.i, drag.pos0 + Math.round(-dy / 24));
+      // колесо идёт за пальцем: тянешь вниз — сверху приходит следующая цифра
+      if (drag.moved) setPos(drag.i, drag.pos0 + Math.round(dy / 22));
     } else if (e.pointerType === 'mouse') {
-      canvas.style.cursor = wheelAt(e) >= 0 ? 'ns-resize' : '';
+      canvas.style.cursor = wheelAt(e) >= 0 ? 'ns-resize' : hitAt(e, [root]) ? 'pointer' : '';
     }
   };
   const onUp = (e) => {
@@ -205,20 +245,21 @@ export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlock
     if (i < 0) return;
     e.preventDefault();
     active = i;
-    setPos(i, wheels[i].pos + (e.deltaY < 0 ? 1 : -1));
+    setPos(i, wheels[i].pos + (e.deltaY > 0 ? 1 : -1));
   };
   const onKey = (e) => {
     if (!enabled) return;
     if (/^[0-9]$/.test(e.key)) {
       ensureAudio();
       const w = wheels[active], cur = ((w.pos % 10) + 10) % 10;
-      const d = Number(e.key);
-      let delta = d - cur;
+      let delta = Number(e.key) - cur;
       if (delta > 5) delta -= 10;
       if (delta < -5) delta += 10;
       const i = active;
       active = Math.min(WHEELS - 1, active + 1);
+      typed++;
       setPos(i, w.pos + delta);
+      if (i === WHEELS - 1 && enabled) setTimeout(tryOpen, 350);
     } else if (e.key === 'ArrowLeft' || e.key === 'Backspace') active = Math.max(0, active - 1);
     else if (e.key === 'ArrowRight') active = Math.min(WHEELS - 1, active + 1);
     else if (e.key === 'ArrowUp') setPos(active, wheels[active].pos + 1);
@@ -234,19 +275,19 @@ export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlock
   function tryOpen() {
     if (!enabled) return;
     if (isRight()) unlock();
-    else { shake = 1; buzz(); onWrong?.(); }
+    else { shake = 1; buzz(); }
   }
-
   function unlock() {
     if (!enabled) return;
     enabled = false;
     opening = 0;
     canvas.style.cursor = '';
-    chime();
+    clack();
+    setTimeout(chime, 450);
     onUnlockStart?.(code());
   }
 
-  // ── Звуки (короткие щелчки, без файлов) ──
+  // ── Звуки без файлов ──
   let ac = null;
   function ensureAudio() {
     if (ac) return;
@@ -263,51 +304,56 @@ export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlock
     o.start(t0);
     o.stop(t0 + dur + 0.02);
   }
-  const tick = () => blip(1800, 0.03, 0.05, 'square');
-  const buzz = () => { blip(180, 0.18, 0.08, 'sawtooth'); blip(140, 0.2, 0.06, 'sawtooth', 0.12); };
-  const chime = () => [880, 1108, 1318, 1760].forEach((f, i) => blip(f, 1.2, 0.07, 'sine', i * 0.12));
+  const tick = () => { blip(2400, 0.02, 0.04, 'square'); blip(900, 0.03, 0.03, 'triangle'); };
+  const buzz = () => { blip(160, 0.16, 0.07, 'sawtooth'); blip(120, 0.2, 0.05, 'sawtooth', 0.12); };
+  const clack = () => { blip(420, 0.06, 0.12, 'square'); blip(220, 0.12, 0.1, 'triangle', 0.03); };
+  const chime = () => [880, 1108, 1318, 1760].forEach((f, i) => blip(f, 1.4, 0.06, 'sine', i * 0.11));
 
   function update(dt, t) {
-    // колёсики докручиваются плавно
+    // колёсики: пружина с лёгким «дотягиванием»
     wheels.forEach((w, i) => {
       const target = (w.pos + 0.5) * STEP;
-      w.angle += (target - w.angle) * Math.min(1, dt * 14);
+      w.vel += ((target - w.angle) * 190 - w.vel * 19) * dt;
+      w.angle += w.vel * dt;
       w.mesh.rotation.x = w.angle;
-      const glowTarget = opening >= 0 ? 0.6 : i === active && enabled ? 0.22 + Math.sin(t * 4) * 0.08 : 0;
-      w.mat.emissiveIntensity += (glowTarget - w.mat.emissiveIntensity) * Math.min(1, dt * 8);
+      const glow = opening >= 0 ? 0.55 * (1 - span(opening, 0.4, 1.4)) : i === active && enabled ? 0.12 + Math.sin(t * 3) * 0.05 : 0;
+      w.mat.emissiveIntensity += (glow - w.mat.emissiveIntensity) * Math.min(1, dt * 8);
     });
 
-    root.rotation.y += (tilt.x * 0.28 - root.rotation.y) * Math.min(1, dt * 3);
-    root.rotation.x += (-tilt.y * 0.16 - root.rotation.x) * Math.min(1, dt * 3);
-    root.position.y = -1.15 + Math.sin(t * 1.3) * 0.07;
+    const face = opening >= 0 ? easeInOut(span(opening, 1.0, 2.2)) : 0;
+    const idleY = -0.3 + Math.sin(t * 0.45) * 0.13 + tilt.x * 0.22;
+    const idleX = 0.05 + Math.sin(t * 0.6) * 0.03 - tilt.y * 0.12;
+    root.rotation.y += (idleY * (1 - face) - root.rotation.y) * Math.min(1, dt * 2.5);
+    root.rotation.x += (idleX * (1 - face) - root.rotation.x) * Math.min(1, dt * 2.5);
+    root.position.y = -1.0 + Math.sin(t * 1.1) * 0.06 + face * 0.35;
     if (shake > 0) {
-      shake = Math.max(0, shake - dt * 1.6);
-      root.position.x = Math.sin(t * 60) * 0.18 * shake;
-      root.rotation.z = Math.sin(t * 45) * 0.05 * shake;
+      shake = Math.max(0, shake - dt * 1.8);
+      root.position.x = Math.sin(t * 55) * 0.16 * shake;
+      root.rotation.z = Math.sin(t * 42) * 0.05 * shake;
     } else { root.position.x = 0; root.rotation.z = 0; }
 
     for (let i = 0; i < sparkN; i++) {
       sparkPos[i * 3 + 1] += sparkVel[i] * dt;
-      if (sparkPos[i * 3 + 1] > 10) sparkPos[i * 3 + 1] = -10;
+      if (sparkPos[i * 3 + 1] > 11) sparkPos[i * 3 + 1] = -11;
     }
     sparkGeo.attributes.position.needsUpdate = true;
 
     if (opening >= 0) {
       opening += dt;
       const u = opening;
-      pivot.children[0].position.y = easeOut(span(u, 0.35, 0.9)) * 1.05;
-      pivot.rotation.y = -easeInOut(span(u, 0.9, 1.6)) * 2.4;
-      bodyMat.emissiveIntensity = span(u, 0.2, 1.8) * 0.9;
-      const grow = easeInOut(span(u, 1.7, 2.6));
-      root.scale.setScalar(1 + grow * 0.35);
-      halo.material.opacity = 1 + grow * 2;
-      if (u > 1.7) {
-        const k = u - 1.7;
-        burst.material.opacity = Math.max(0, 1 - k / 1.4);
-        for (let i = 0; i < burstN * 3; i++) bPos[i] = bVel[i] * easeOut(Math.min(1, k / 1.4)) * 1.4;
+      camera.position.z = baseZ * (1 + 0.28 * easeInOut(span(u, 0.2, 1.4)));
+      root.scale.setScalar(1 + Math.sin(span(u, 0, 0.35) * Math.PI) * 0.035);
+      shackle.position.y = easeBack(span(u, 0.35, 0.9)) * 1.1;
+      pivot.rotation.y = -easeInOut(span(u, 0.9, 1.8)) * Math.PI * 0.92;
+      bodyMat.emissiveIntensity = easeInOut(span(u, 1.2, 2.6)) * 0.55;
+      halo.material.opacity = 1 + easeInOut(span(u, 1.2, 2.8)) * 2.5;
+      if (u > 2.2) {
+        const k = u - 2.2;
+        burst.material.opacity = Math.max(0, 1 - k / 1.3);
+        for (let i = 0; i < burstN * 3; i++) bPos[i] = bVel[i] * easeOut(Math.min(1, k / 1.3)) * 1.3;
         bGeo.attributes.position.needsUpdate = true;
       }
-      if (u > 2.4 && !done) { done = true; onUnlock?.(code()); }
+      if (u > 2.7 && !done) { done = true; onUnlock?.(code()); }
     }
   }
 
@@ -322,34 +368,114 @@ export function createLock({ renderer, canvas, hash, onChange, onWrong, onUnlock
   return { scene, camera, update, resize: fit, tryOpen, dispose, code };
 }
 
-// Полоса из 10 цифр, оборачивается вокруг колёсика
-function makeDigitTexture() {
-  const cw = 128, ch = 200;
-  const c = document.createElement('canvas');
-  c.width = cw * 10; c.height = ch;
-  const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, 0, ch);
-  bg.addColorStop(0, '#e9d6d3');
-  bg.addColorStop(0.5, '#fff4f1');
-  bg.addColorStop(1, '#e9d6d3');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, c.width, ch);
-  g.fillStyle = '#3a1229';
-  g.font = '700 124px "Cormorant Garamond", Georgia, serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (let d = 0; d < 10; d++) {
-    g.save();
-    g.translate(d * cw + cw / 2, ch / 2);
-    g.rotate(Math.PI / 2);
-    g.fillText(String(d), 0, 6);
-    g.restore();
-    g.fillStyle = 'rgba(58,18,41,.18)';
-    g.fillRect(d * cw, 0, 2, ch);
-    g.fillStyle = '#3a1229';
+function roundedRect(x, y, w, h, r) {
+  const s = new THREE.Shape();
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+// Колёсико-бочонок с выпуклыми бортиками
+function makeWheelGeometry() {
+  const h = 0.165, pts = [];
+  const prof = [[0.0, -h], [0.3, -h], [0.385, -h + 0.004], [0.408, -h + 0.022], [0.41, -h + 0.045], [0.392, -h + 0.06]];
+  prof.forEach(([r, y]) => pts.push(new THREE.Vector2(r, y)));
+  for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector2(0.385 + Math.sin((i / 12) * Math.PI) * 0.008, -h + 0.07 + (i / 12) * (2 * h - 0.14)));
+  prof.slice().reverse().forEach(([r, y]) => pts.push(new THREE.Vector2(r, -y)));
+  const g = new THREE.LatheGeometry(pts, 72);
+  const pos = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setY(i, (pos.getY(i) + h) / (2 * h));
+  g.computeVertexNormals();
+  g.rotateZ(Math.PI / 2);
+  return g;
+}
+
+function makeDigitTextures() {
+  const cw = 128, ch = 220, W = cw * 10;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = ch; return c; };
+  const c = mk(), b = mk();
+  const g = c.getContext('2d'), gb = b.getContext('2d');
+  const band = ch * 0.17;
+  const r = rng(5);
+  const grd = g.createLinearGradient(0, 0, 0, ch);
+  grd.addColorStop(0, '#b38e80'); grd.addColorStop(0.17, '#d9b0a4');
+  grd.addColorStop(0.18, '#b86d89'); grd.addColorStop(0.5, '#d595ab'); grd.addColorStop(0.82, '#b86d89');
+  grd.addColorStop(0.83, '#d9b0a4'); grd.addColorStop(1, '#b38e80');
+  g.fillStyle = grd; g.fillRect(0, 0, W, ch);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = `rgba(70,35,40,${0.04 + r() * 0.1})`;
+    g.beginPath(); g.arc(r() * W, r() * ch, 2 + r() * 10, 0, Math.PI * 2); g.fill();
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+  gb.fillStyle = '#bbb'; gb.fillRect(0, 0, W, ch);
+  gb.fillStyle = '#fff'; gb.fillRect(0, 0, W, band); gb.fillRect(0, ch - band, W, band);
+  const font = '700 104px "Manrope", "Arial", sans-serif';
+  [g, gb].forEach((ctx, k) => {
+    ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let d = 0; d < 10; d++) {
+      ctx.save();
+      ctx.translate(d * cw + cw / 2, ch / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = k ? '#000' : '#3a0f22';
+      ctx.fillText(String(d), 0, 4);
+      ctx.restore();
+      ctx.fillStyle = k ? '#888' : 'rgba(60,15,35,.35)';
+      ctx.fillRect(d * cw, band, 3, ch - 2 * band);
+    }
+  });
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const bump = new THREE.CanvasTexture(b);
+  return { map, bump };
+}
+
+// Потёртый металл: пятна, царапины, неравномерный блеск
+function wornTextures(base, seed) {
+  const S = 1024, r = rng(seed * 101);
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  const rc = document.createElement('canvas'); rc.width = rc.height = S;
+  const rg = rc.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  rg.fillStyle = '#5a5a5a'; rg.fillRect(0, 0, S, S);
+  const blot = (ctx, x, y, rad, col) => {
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+  };
+  // пятна потёртости: скопления мелких крапинок
+  for (let i = 0; i < 130; i++) {
+    const cx = r() * S, cy = r() * S, spread = 20 + r() * 110, dark = r() < 0.75;
+    const n = 120 + r() * 380;
+    for (let k = 0; k < n; k++) {
+      const a = r() * Math.PI * 2, d = Math.pow(r(), 1.7) * spread;
+      const x = cx + Math.cos(a) * d * (0.6 + r() * 0.8), y = cy + Math.sin(a) * d, s = 0.6 + r() * 2.6;
+      const al = (0.05 + r() * 0.22) * (1 - d / spread);
+      g.fillStyle = dark ? `rgba(${70 + r() * 40},${45 + r() * 25},${35 + r() * 20},${al})` : `rgba(240,${200 + r() * 30},${190 + r() * 30},${al})`;
+      g.fillRect(x, y, s, s);
+      rg.fillStyle = dark ? `rgba(230,230,230,${al * 1.5})` : `rgba(10,10,10,${al})`;
+      rg.fillRect(x, y, s, s);
+    }
+  }
+  for (let i = 0; i < 9000; i++) {
+    const v = r();
+    g.fillStyle = v < 0.5 ? `rgba(60,30,30,${r() * 0.12})` : `rgba(255,235,240,${r() * 0.1})`;
+    g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2);
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const x = r() * S, y = r() * S, a = r() * Math.PI, l = 15 + r() * 70;
+    g.strokeStyle = `rgba(255,230,235,${0.08 + r() * 0.15})`;
+    g.lineWidth = 0.6 + r();
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    rg.strokeStyle = 'rgba(30,30,30,.5)'; rg.lineWidth = 1;
+    rg.beginPath(); rg.moveTo(x, y); rg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); rg.stroke();
+  }
+  const map = new THREE.CanvasTexture(c), rough = new THREE.CanvasTexture(rc);
+  map.colorSpace = THREE.SRGBColorSpace;
+  [map, rough].forEach((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.3, 0.3); t.anisotropy = 8; });
+  return { map, rough };
 }

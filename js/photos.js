@@ -1,30 +1,31 @@
 // Фотографии в галактике: крошечные превью, при приближении подгружается чёткая версия
 import * as THREE from 'three';
-import { GALAXY, armAngle } from './galaxy.js';
+import { GALAXY, armAngle, omega } from './galaxy.js';
 import { rng, framePhoto, smooth } from './util.js';
 
 const THUMB = 96;      // сторона превью в галактике (специально маленькая)
 const HI = 640;        // чёткая версия при приближении
-const HI_NEAR = 9;     // ближе этого расстояния — грузим чёткую
-const HI_FAR = 16;     // дальше — отпускаем, чтобы беречь память
+const HI_NEAR = 13;    // ближе этого расстояния — грузим чёткую
+const HI_FAR = 22;     // дальше — отпускаем, чтобы беречь память
 const HI_MAX = 28;
-const BASE = 0.72;     // размер карточки в мире
+const BASE = 1.15;     // размер карточки в мире
 
-export function createPhotos({ parent, items }) {
+export function createPhotos({ scene, items }) {
   const r = rng(2024);
   const group = new THREE.Group();
-  parent.add(group);
+  scene.add(group);
   const n = items.length;
   const sprites = items.map((it, i) => {
     const t = n > 1 ? i / (n - 1) : 0.5;
     // хронология: первые фото у ядра, свежие ближе к краю
-    const rad = 5 + t * (GALAXY.radius - 9) + (r() - 0.5) * 3;
-    const a = armAngle(i % GALAXY.arms, rad) + (r() - 0.5) * 0.45;
+    const rad = 10 + t * (GALAXY.radius - 14) + (r() - 0.5) * 5;
+    const a = armAngle(i % GALAXY.arms, rad) + (r() - 0.5) * 0.18;
     const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.35, toneMapped: false, color: 0xeeeeee });
     const s = new THREE.Sprite(mat);
-    s.position.set(Math.cos(a) * rad, (r() - 0.5) * 1.8, Math.sin(a) * rad);
+    const y = (r() - 0.5) * 2.4;
+    s.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
     s.visible = false;
-    s.userData = { i, base: BASE * (0.85 + r() * 0.3), aspect: it.aspect || 1, boost: 1, hover: 0, d: 999, hi: null, thumb: null, loading: false };
+    s.userData = { i, rad, a0: a, y, ph: r() * 6, base: BASE * (0.85 + r() * 0.3), aspect: it.aspect || 1, boost: 1, hover: 0, d: 999, hi: null, thumb: null, loading: false };
     setScale(s);
     group.add(s);
     return s;
@@ -79,15 +80,19 @@ export function createPhotos({ parent, items }) {
   const wp = new THREE.Vector3();
   let frame = 0, hovered = -1;
 
-  function update(dt, camera) {
+  function update(dt, t, camera) {
     group.updateMatrixWorld();
     const cam = camera.position;
     for (const s of sprites) {
       const u = s.userData;
+      // фото плывут вместе с рукавами и чуть покачиваются
+      const a = u.a0 + t * omega(u.rad);
+      s.position.set(Math.cos(a) * u.rad, u.y + Math.sin(t * 0.5 + u.ph) * 0.25, Math.sin(a) * u.rad);
+      s.material.rotation = Math.sin(t * 0.3 + u.ph) * 0.06;
       wp.copy(s.position).applyMatrix4(group.matrixWorld);
       u.d = wp.distanceTo(cam);
       // чем ближе — тем крупнее карточка
-      const boostTarget = 1 + 1.1 * smooth(14, 2.2, u.d);
+      const boostTarget = 1 + 0.6 * smooth(20, 3, u.d);
       const hoverTarget = u.i === hovered ? 1 : 0;
       if (Math.abs(boostTarget - u.boost) > 0.001 || Math.abs(hoverTarget - u.hover) > 0.001) {
         u.boost += (boostTarget - u.boost) * Math.min(1, dt * 6);
